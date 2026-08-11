@@ -1,11 +1,9 @@
-import uuid
-
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from jose import JWTError, jwt
 from rest_framework import authentication, exceptions
 
 from devboard_issue_tracker.config import settings
-from users.models import User
+from users.repositories import UserRepository
 
 
 class JWTAuthentication(authentication.BaseAuthentication):
@@ -37,9 +35,8 @@ class JWTAuthentication(authentication.BaseAuthentication):
         if not user_id_str:
             raise exceptions.AuthenticationFailed("Subject missing in token payload")
 
-        try:
-            user = User.objects.get(id=uuid.UUID(user_id_str), deleted_at__isnull=True)
-        except (User.DoesNotExist, ValueError):
+        user = UserRepository.get_by_id(user_id_str)
+        if not user:
             raise exceptions.AuthenticationFailed("User inactive or not found")
 
         return (user, token)
