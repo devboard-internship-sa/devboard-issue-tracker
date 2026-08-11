@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
 
 from users.models import User
 from users.serializers import (
@@ -37,6 +38,8 @@ class UserListView(APIView):
 
 
 class UserView(APIView):
+    permission_classes = [IsAuthenticated]
+    
     def get_object(self, user_id):
         try:
             return User.objects.get(pk=user_id, deleted_at__isnull=True)
