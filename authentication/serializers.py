@@ -5,7 +5,7 @@ from users.serializers import validate_digits_only
 # --- Auth Request Serializers ---
 
 
-class UserRegisterSerializer(serializers.Serializer):
+class AuthRegisterSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     password = serializers.CharField(min_length=8, write_only=True, required=True)
     first_name = serializers.CharField(max_length=128, required=True)
@@ -22,12 +22,12 @@ class UserRegisterSerializer(serializers.Serializer):
     )
 
 
-class UserLoginSerializer(serializers.Serializer):
+class AuthLoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(min_length=8, write_only=True)
 
 
-class UserCreateSerializer(serializers.Serializer):
+class AuthCreateSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(min_length=8, write_only=True)
     global_role = serializers.CharField(default="STANDARD")
@@ -58,7 +58,7 @@ class PasswordResetConfirmRequestSerializer(serializers.Serializer):
 # --- Auth Response Serializers ---
 
 
-class UserResponseSerializer(serializers.Serializer):
+class AuthResponseSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     email = serializers.EmailField()
     global_role = serializers.CharField()
@@ -68,7 +68,7 @@ class TokenResponseSerializer(serializers.Serializer):
     access_token = serializers.CharField()
     refresh_token = serializers.CharField()
     token_type = serializers.CharField(default="bearer")
-    user = UserResponseSerializer()
+    user = AuthResponseSerializer()
 
 
 class RefreshTokenResponseSerializer(serializers.Serializer):

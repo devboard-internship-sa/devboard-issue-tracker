@@ -3,7 +3,7 @@ from jose import JWTError, jwt
 from rest_framework import authentication, exceptions
 
 from devboard_issue_tracker.config import settings
-from users.repositories import UserRepository
+from shared.repositories.user_repository import UserRepository
 
 
 class JWTAuthentication(authentication.BaseAuthentication):

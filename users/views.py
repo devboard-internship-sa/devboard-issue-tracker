@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from users.repositories import UserRepository
+from shared.repositories.user_repository import UserRepository
 from users.serializers import (
     UserCreateSerializer,
     UserDetailSerializer,
