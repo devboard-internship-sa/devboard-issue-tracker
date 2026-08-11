@@ -1,6 +1,9 @@
 import uuid
 from typing import Optional
+
 from django.db.models import QuerySet
+from django.utils import timezone
+
 from users.models import User
 
 
@@ -30,3 +33,11 @@ class UserRepository:
     def create(validated_data: dict) -> User:
         """Create and return a new user instance."""
         return User.objects.create(**validated_data)
+
+    @staticmethod
+    def soft_delete(user: User) -> User:
+        """Soft-delete user by setting email to None and setting deleted_at."""
+        user.email = None
+        user.deleted_at = timezone.now()
+        user.save()
+        return user

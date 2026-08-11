@@ -8,7 +8,12 @@ from rest_framework.views import APIView
 from authentication.serializers import (
     AuthLoginSerializer,
     AuthRegisterSerializer,
+    ChangePasswordRequestSerializer,
+    EmailValidationRequestSerializer,
     MessageResponseSerializer,
+    PasswordResetConfirmRequestSerializer,
+    PasswordResetRequestSerializer,
+    PasswordResetResponseSerializer,
     RefreshRequestSerializer,
     RefreshTokenResponseSerializer,
     TokenResponseSerializer,
@@ -106,6 +111,7 @@ class RefreshTokenProxyView(APIView):
 
         return Response(data, status=status_code)
 
+
 class LogoutTokenProxyView(APIView):
     permission_classes = [AllowAny]
 
@@ -146,6 +152,125 @@ class LogoutAllTokenProxyView(APIView):
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout/all",
+            data=serializer.validated_data,
+        )
+
+        return Response(data, status=status_code)
+
+
+class ValidateEmailProxyView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=EmailValidationRequestSerializer,
+        responses={200: PasswordResetResponseSerializer},
+        auth=[],
+    )
+    def post(self, request):
+        """Verify email validation token and revoke existing user sessions."""
+        serializer = EmailValidationRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data, status_code = async_to_sync(ServiceClient.post)(
+            settings.DEVBOARD_AUTH_URL,
+            "/api/auth/email/validate",
+            data=serializer.validated_data,
+        )
+
+        return Response(data, status=status_code)
+
+
+class ResendEmailValidtionProxyView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=PasswordResetRequestSerializer,
+        responses={200: PasswordResetResponseSerializer},
+        auth=[],
+    )
+    def post(self, request):
+        """Verify email validation token and revoke existing user sessions."""
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data, status_code = async_to_sync(ServiceClient.post)(
+            settings.DEVBOARD_AUTH_URL,
+            "/api/auth/email/resend-validation",
+            data=serializer.validated_data,
+        )
+
+        return Response(data, status=status_code)
+
+
+class ChangePasswordProxyView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=ChangePasswordRequestSerializer,
+        responses={200: MessageResponseSerializer},
+    )
+    def post(self, request):
+        """Changes the logged-in user's password and revokes all active sessions."""
+        serializer = ChangePasswordRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        headers = {}
+        auth_header = request.headers.get("Authorization")
+        if auth_header:
+            headers["Authorization"] = auth_header
+
+        data, status_code = async_to_sync(ServiceClient.post)(
+            settings.DEVBOARD_AUTH_URL,
+            "/api/auth/password/change",
+            data=serializer.validated_data,
+            headers=headers,
+        )
+
+        return Response(data, status=status_code)
+
+
+class ResetPasswordProxyView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=PasswordResetRequestSerializer,
+        responses={200: PasswordResetResponseSerializer},
+        auth=[],
+    )
+    def post(self, request):
+        """Initiate password reset process by generating a token and emailing the user."""
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data, status_code = async_to_sync(ServiceClient.post)(
+            settings.DEVBOARD_AUTH_URL,
+            "/api/auth/password/reset",
+            data=serializer.validated_data,
+        )
+
+        return Response(data, status=status_code)
+
+class ResetPasswordConfirmProxyView(APIView):
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        request=PasswordResetConfirmRequestSerializer,
+        responses={200: PasswordResetResponseSerializer},
+        auth=[],
+    )
+    def post(self, request):
+        """Initiate password reset process by generating a token and emailing the user."""
+        serializer = PasswordResetConfirmRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        data, status_code = async_to_sync(ServiceClient.post)(
+            settings.DEVBOARD_AUTH_URL,
+            "/api/auth/password/reset-confirm",
             data=serializer.validated_data,
         )
 
