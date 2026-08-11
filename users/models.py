@@ -10,11 +10,17 @@ class User(models.Model):
     first_name = models.CharField(max_length=128)
     last_name = models.CharField(max_length=128)
     profile_picture = models.ImageField(upload_to="avatars/", null=True, blank=True)
-    phone_number = models.CharField(max_length=15, null=False, blank=False, unique=True)
+    phone_number = models.CharField(
+        max_length=15, null=False, blank=False
+    )  # <-- Removed unique=True
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "users"
+
+    @property
+    def is_authenticated(self):
+        return True
 
     def __str__(self):
         return self.email or str(self.id)

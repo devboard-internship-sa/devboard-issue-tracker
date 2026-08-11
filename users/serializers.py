@@ -1,11 +1,20 @@
 from rest_framework import serializers
 
 from .models import User
+from shared.repositories.user_repository import UserRepository
 
 
 def validate_digits_only(value):
     if value and not value.isdigit():
         raise serializers.ValidationError("Phone number must contain only digits.")
+    if len(value) < 10:
+        raise serializers.ValidationError(
+            "Phone number must have at least 10 characters."
+        )
+    if UserRepository.exists_by_phone_number(value):
+            raise serializers.ValidationError(
+                "A user with this phone number already exists."
+            )
     return value
 
 
@@ -32,7 +41,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["email", "first_name", "last_name", "phone_number"]
+        fields = ["first_name", "last_name", "phone_number"]
 
 
 class UserListSerializer(serializers.ModelSerializer):

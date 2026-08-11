@@ -1,10 +1,11 @@
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from users.models import User
+from shared.repositories.user_repository import UserRepository
 from users.serializers import (
     UserCreateSerializer,
     UserDetailSerializer,
@@ -19,7 +20,7 @@ class UserListView(APIView):
     )
     def get(self, request, format=None):
         """List all active users"""
-        users = User.objects.filter(deleted_at__isnull=True)
+        users = UserRepository.get_all_active()
         serializer = UserListSerializer(users, many=True)
         return Response(serializer.data)
 
@@ -37,18 +38,14 @@ class UserListView(APIView):
 
 
 class UserView(APIView):
-    def get_object(self, user_id):
-        try:
-            return User.objects.get(pk=user_id, deleted_at__isnull=True)
-        except User.DoesNotExist:
-            return None
+    permission_classes = [IsAuthenticated]
 
     @extend_schema(
         responses={200: UserDetailSerializer},
     )
     def get(self, request, user_id, format=None):
         """Retrieve a user by ID"""
-        user = self.get_object(user_id)
+        user = UserRepository.get_by_id(user_id)
         if not user:
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
@@ -62,7 +59,7 @@ class UserView(APIView):
     )
     def put(self, request, user_id, format=None):
         """Update a user"""
-        user = self.get_object(user_id)
+        user = UserRepository.get_by_id(user_id)
         if not user:
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
@@ -76,7 +73,7 @@ class UserView(APIView):
 
     def delete(self, request, user_id, format=None):
         """Soft delete a user"""
-        user = self.get_object(user_id)
+        user = UserRepository.get_by_id(user_id)
         if not user:
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
