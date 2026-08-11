@@ -17,3 +17,16 @@ class UserRepository:
             return User.objects.get(pk=user_id, deleted_at__isnull=True)
         except (User.DoesNotExist, ValueError):
             return None
+
+    @staticmethod
+    def get_by_email(email: str) -> Optional[User]:
+        """Retrieve an active user by email."""
+        try:
+            return User.objects.get(email=email, deleted_at__isnull=True)
+        except (User.DoesNotExist, ValueError):
+            return None
+
+    @staticmethod
+    def create(validated_data: dict) -> User:
+        """Create and return a new user instance."""
+        return User.objects.create(**validated_data)

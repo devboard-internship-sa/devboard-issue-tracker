@@ -1,11 +1,25 @@
 from rest_framework import serializers
 
+from users.serializers import validate_digits_only
 
 # --- Auth Request Serializers ---
 
+
 class UserRegisterSerializer(serializers.Serializer):
-    email = serializers.EmailField()
-    password = serializers.CharField(min_length=8, write_only=True)
+    email = serializers.EmailField(required=True)
+    password = serializers.CharField(min_length=8, write_only=True, required=True)
+    first_name = serializers.CharField(max_length=128, required=True)
+    last_name = serializers.CharField(
+        max_length=128,
+        required=True,
+    )
+    phone_number = serializers.CharField(
+        max_length=15,
+        required=True,
+        allow_blank=True,
+        allow_null=True,
+        validators=[validate_digits_only],
+    )
 
 
 class UserLoginSerializer(serializers.Serializer):
@@ -42,6 +56,7 @@ class PasswordResetConfirmRequestSerializer(serializers.Serializer):
 
 
 # --- Auth Response Serializers ---
+
 
 class UserResponseSerializer(serializers.Serializer):
     id = serializers.UUIDField()
