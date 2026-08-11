@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import User
+from shared.repositories.user_repository import UserRepository
 
 
 def validate_digits_only(value):
@@ -10,6 +11,10 @@ def validate_digits_only(value):
         raise serializers.ValidationError(
             "Phone number must have at least 10 characters."
         )
+    if UserRepository.exists_by_phone_number(value):
+            raise serializers.ValidationError(
+                "A user with this phone number already exists."
+            )
     return value
 
 

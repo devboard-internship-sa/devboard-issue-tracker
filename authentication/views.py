@@ -1,4 +1,7 @@
+import uuid
+
 from asgiref.sync import async_to_sync
+from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -61,7 +64,15 @@ class RegisterProxyView(APIView):
 
                 create_serializer = UserCreateSerializer(data=local_user_data)
                 if create_serializer.is_valid():
-                    create_serializer.save()
+                    try:
+                        create_serializer.save()
+                    except IntegrityError:
+                        return Response(
+                            {
+                                "message": "A user with this phone number or email already exists."
+                            },
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
 
         return Response(data, status=status_code)
 
@@ -254,6 +265,7 @@ class ResetPasswordProxyView(APIView):
 
         return Response(data, status=status_code)
 
+
 class ResetPasswordConfirmProxyView(APIView):
     permission_classes = [AllowAny]
 
@@ -273,5 +285,33 @@ class ResetPasswordConfirmProxyView(APIView):
             "/api/auth/password/reset-confirm",
             data=serializer.validated_data,
         )
+
+        return Response(data, status=status_code)
+
+
+class DeleteUserProxyView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: MessageResponseSerializer},
+    )
+    def post(self, request, user_id: uuid.UUID):
+        """Deletes a user and revokes all active sessions. Target user deleting their
+        own account and Super Admin deleting any user."""
+        headers = {}
+        auth_header = request.headers.get("Authorization")
+        if auth_header:
+            headers["Authorization"] = auth_header
+
+        data, status_code = async_to_sync(ServiceClient.delete)(
+            settings.DEVBOARD_AUTH_URL,
+            f"/api/auth/delete/{user_id}",
+            headers=headers,
+        )
+
+        if status_code == status.HTTP_200_OK:
+            local_user = UserRepository.get_by_id(user_id)
+            if local_user:
+                UserRepository.soft_delete(local_user)
 
         return Response(data, status=status_code)

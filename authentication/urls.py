@@ -2,6 +2,7 @@ from django.urls import path
 
 from authentication.views import (
     ChangePasswordProxyView,
+    DeleteUserProxyView,
     LoginProxyView,
     LogoutAllTokenProxyView,
     LogoutTokenProxyView,
@@ -43,5 +44,8 @@ urlpatterns = [
         "password/reset-confirm",
         ResetPasswordConfirmProxyView.as_view(),
         name="auth-password-reset-confirm",
+    ),
+    path(
+        "delete/<uuid:user_id>/", DeleteUserProxyView.as_view(), name="auth-delete-user"
     ),
 ]

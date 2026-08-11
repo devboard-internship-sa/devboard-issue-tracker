@@ -41,3 +41,12 @@ class UserRepository:
         user.deleted_at = timezone.now()
         user.save()
         return user
+
+    @staticmethod
+    def exists_by_phone_number(phone_number: str) -> bool:
+        """Check if an active user already exists with this phone number."""
+        if not phone_number:
+            return False
+        return User.objects.filter(
+            phone_number=phone_number, deleted_at__isnull=True
+        ).exists()
