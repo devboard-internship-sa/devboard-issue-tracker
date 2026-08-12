@@ -1,7 +1,8 @@
 from rest_framework import serializers
 
-from .models import User
 from shared.repositories.user_repository import UserRepository
+
+from .models import User
 
 
 def validate_digits_only(value):
@@ -12,9 +13,9 @@ def validate_digits_only(value):
             "Phone number must have at least 10 characters."
         )
     if UserRepository.exists_by_phone_number(value):
-            raise serializers.ValidationError(
-                "A user with this phone number already exists."
-            )
+        raise serializers.ValidationError(
+            "A user with this phone number already exists."
+        )
     return value
 
 
@@ -28,6 +29,30 @@ class UserCreateSerializer(serializers.ModelSerializer):
         fields = ["id", "email", "first_name", "last_name", "phone_number"]
         extra_kwargs = {
             "id": {"read_only": False, "required": True},
+            "email": {"required": True},
+            "first_name": {"required": True},
+            "last_name": {"required": True},
+        }
+
+
+class AdminCreateUserSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(min_length=8, write_only=True, required=True)
+    phone_number = serializers.CharField(
+        validators=[validate_digits_only], required=True
+    )
+    global_role = serializers.CharField(required=False, default="standard")
+
+    class Meta:
+        model = User
+        fields = [
+            "email",
+            "first_name",
+            "last_name",
+            "password",
+            "phone_number",
+            "global_role",
+        ]
+        extra_kwargs = {
             "email": {"required": True},
             "first_name": {"required": True},
             "last_name": {"required": True},

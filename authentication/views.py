@@ -1,5 +1,3 @@
-import uuid
-
 from asgiref.sync import async_to_sync
 from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema
@@ -46,33 +44,58 @@ class RegisterProxyView(APIView):
         existing_user = UserRepository.get_by_email(validated_data.get("email"))
         if existing_user:
             return Response(
-                {"message": "User with this email already exists"},
+                {"message": "User already exists"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/register",
             data=validated_data,
+            headers=internal_headers,
         )
 
-        if status_code == status.HTTP_201_CREATED:
+        if status_code in [status.HTTP_200_OK, status.HTTP_201_CREATED]:
             user_id = data.get("user_id") or data.get("id")
 
             if user_id:
                 local_user_data = {**validated_data, "id": user_id}
 
                 create_serializer = UserCreateSerializer(data=local_user_data)
+                local_creation_success = False
+                error_response = {}
+
                 if create_serializer.is_valid():
                     try:
                         create_serializer.save()
+                        local_creation_success = True
                     except IntegrityError:
-                        return Response(
-                            {
-                                "message": "A user with this phone number or email already exists."
-                            },
-                            status=status.HTTP_400_BAD_REQUEST,
-                        )
+                        # Catches DB-level conflicts
+                        error_response = {
+                            "message": "Failed due to a database conflict."
+                        }
+                    except Exception as e:
+                        # Catches any unexpected ORM exceptions
+                        error_response = {
+                            "message": f"Database creation failed: {str(e)}"
+                        }
+                else:
+                    error_response = create_serializer.errors
+
+                # ROLLBACK
+                if not local_creation_success:
+                    internal_headers = {
+                        "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+                    }
+                    async_to_sync(ServiceClient.delete)(
+                        settings.DEVBOARD_AUTH_URL,
+                        f"/api/auth/internal/rollback/{user_id}",
+                        headers=internal_headers,
+                    )
+                    return Response(error_response, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(data, status=status_code)
 
@@ -91,10 +114,14 @@ class LoginProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/login",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -114,10 +141,14 @@ class RefreshTokenProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/refresh",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -137,10 +168,14 @@ class LogoutTokenProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -160,10 +195,14 @@ class LogoutAllTokenProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout/all",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -183,10 +222,14 @@ class ValidateEmailProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/email/validate",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -206,10 +249,14 @@ class ResendEmailValidtionProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/email/resend-validation",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -228,7 +275,10 @@ class ChangePasswordProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        headers = {}
+        headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
         auth_header = request.headers.get("Authorization")
         if auth_header:
             headers["Authorization"] = auth_header
@@ -257,10 +307,14 @@ class ResetPasswordProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/reset",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -280,38 +334,14 @@ class ResetPasswordConfirmProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/reset-confirm",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
-
-        return Response(data, status=status_code)
-
-
-class DeleteUserProxyView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    @extend_schema(
-        responses={200: MessageResponseSerializer},
-    )
-    def post(self, request, user_id: uuid.UUID):
-        """Deletes a user and revokes all active sessions. Target user deleting their
-        own account and Super Admin deleting any user."""
-        headers = {}
-        auth_header = request.headers.get("Authorization")
-        if auth_header:
-            headers["Authorization"] = auth_header
-
-        data, status_code = async_to_sync(ServiceClient.delete)(
-            settings.DEVBOARD_AUTH_URL,
-            f"/api/auth/delete/{user_id}",
-            headers=headers,
-        )
-
-        if status_code == status.HTTP_200_OK:
-            local_user = UserRepository.get_by_id(user_id)
-            if local_user:
-                UserRepository.soft_delete(local_user)
 
         return Response(data, status=status_code)
