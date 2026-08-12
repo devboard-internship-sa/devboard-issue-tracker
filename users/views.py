@@ -51,7 +51,7 @@ class UserListView(APIView):
             )
 
         headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET,
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         auth_header = request.headers.get("Authorization")
         if auth_header:
@@ -165,7 +165,7 @@ class UserView(APIView):
             )
 
         headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET,
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         auth_header = request.headers.get("Authorization")
         if auth_header:

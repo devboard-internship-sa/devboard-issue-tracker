@@ -4,6 +4,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     INTERNAL_SERVICE_SECRET: SecretStr = Field(..., min_length=32)
+    SECRET_KEY_DJANGO: SecretStr = Field(..., min_length=32)
+    DEBUG: bool = True
 
     DATABASE_URL: str = Field(..., min_length=1)
     DEVBOARD_AUTH_URL: str = Field(..., min_length=1)
