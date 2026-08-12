@@ -50,7 +50,9 @@ class UserListView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        headers = {}
+        headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET,
+        }
         auth_header = request.headers.get("Authorization")
         if auth_header:
             headers["Authorization"] = auth_header
@@ -94,10 +96,13 @@ class UserListView(APIView):
 
                 # ROLLBACK
                 if not local_creation_success:
+                    internal_headers = {
+                        "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+                    }
                     async_to_sync(ServiceClient.delete)(
                         settings.DEVBOARD_AUTH_URL,
-                        f"/api/auth/delete/{user_id}",
-                        headers=headers,
+                        f"/api/auth/internal/rollback/{user_id}",
+                        headers=internal_headers,
                     )
                     return Response(error_response, status=status.HTTP_400_BAD_REQUEST)
 
@@ -159,7 +164,9 @@ class UserView(APIView):
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        headers = {}
+        headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET,
+        }
         auth_header = request.headers.get("Authorization")
         if auth_header:
             headers["Authorization"] = auth_header

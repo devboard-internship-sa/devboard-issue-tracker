@@ -48,10 +48,14 @@ class RegisterProxyView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/register",
             data=validated_data,
+            headers=internal_headers,
         )
 
         if status_code in [status.HTTP_200_OK, status.HTTP_201_CREATED]:
@@ -80,19 +84,19 @@ class RegisterProxyView(APIView):
                         }
                 else:
                     error_response = create_serializer.errors
-                '''
+
                 # ROLLBACK
                 if not local_creation_success:
-                        internal_headers = {
-                        "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET,
+                    internal_headers = {
+                        "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
                     }
                     async_to_sync(ServiceClient.delete)(
                         settings.DEVBOARD_AUTH_URL,
-                        f"/api/auth/delete/{user_id}",
+                        f"/api/auth/internal/rollback/{user_id}",
                         headers=internal_headers,
                     )
                     return Response(error_response, status=status.HTTP_400_BAD_REQUEST)
-                '''
+
         return Response(data, status=status_code)
 
 
@@ -110,10 +114,14 @@ class LoginProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/login",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -133,10 +141,14 @@ class RefreshTokenProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/refresh",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -156,10 +168,14 @@ class LogoutTokenProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -179,10 +195,14 @@ class LogoutAllTokenProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout/all",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -202,10 +222,14 @@ class ValidateEmailProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/email/validate",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -225,10 +249,14 @@ class ResendEmailValidtionProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/email/resend-validation",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -247,7 +275,10 @@ class ChangePasswordProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        headers = {}
+        headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
         auth_header = request.headers.get("Authorization")
         if auth_header:
             headers["Authorization"] = auth_header
@@ -276,10 +307,14 @@ class ResetPasswordProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/reset",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
@@ -299,10 +334,14 @@ class ResetPasswordConfirmProxyView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
         data, status_code = async_to_sync(ServiceClient.post)(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/reset-confirm",
             data=serializer.validated_data,
+            headers=internal_headers,
         )
 
         return Response(data, status=status_code)
