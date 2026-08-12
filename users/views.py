@@ -1,4 +1,5 @@
 from asgiref.sync import async_to_sync
+from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -35,7 +36,7 @@ class UserListView(APIView):
         responses={201: UserCreateSerializer},
     )
     def post(self, request, format=None):
-        """Admin creates a new user."""
+        """Admin creates a new user in Auth API and syncs to Core DB with rollback handling."""
         serializer = AdminCreateUserSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -61,7 +62,7 @@ class UserListView(APIView):
             headers=headers,
         )
 
-        if status_code == status.HTTP_200_OK:
+        if status_code in [status.HTTP_200_OK, status.HTTP_201_CREATED]:
             user_id = data.get("user_id") or data.get("id")
 
             if user_id:
@@ -70,12 +71,35 @@ class UserListView(APIView):
                 local_user_data["id"] = user_id
 
                 create_serializer = UserCreateSerializer(data=local_user_data)
+
+                local_creation_success = False
+                error_response = {}
+
                 if create_serializer.is_valid():
-                    create_serializer.save()
+                    try:
+                        create_serializer.save()
+                        local_creation_success = True
+                    except IntegrityError:
+                        # Catches DB-level conflicts
+                        error_response = {
+                            "message": "Failed due to a database conflict."
+                        }
+                    except Exception as e:
+                        # Catches any unexpected ORM exceptions
+                        error_response = {
+                            "message": f"Database creation failed: {str(e)}"
+                        }
                 else:
-                    return Response(
-                        create_serializer.errors, status=status.HTTP_400_BAD_REQUEST
+                    error_response = create_serializer.errors
+
+                # ROLLBACK
+                if not local_creation_success:
+                    async_to_sync(ServiceClient.delete)(
+                        settings.DEVBOARD_AUTH_URL,
+                        f"/api/auth/delete/{user_id}",
+                        headers=headers,
                     )
+                    return Response(error_response, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(data, status=status_code)
 
