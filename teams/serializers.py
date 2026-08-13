@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from teams.models import Team, TeamMembership, TeamRole
@@ -53,8 +54,9 @@ class TeamDetailSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "created_by", "created_at", "member_count"]
         read_only_fields = fields
 
-    def get_member_count(self, obj):
-        return getattr(obj, "member_count", obj.memberships.count())
+    @extend_schema_field(serializers.IntegerField())
+    def get_member_count(self, obj) -> int:
+        return getattr(obj, "member_count", 0)
 
 
 class TeamCreateSerializer(serializers.Serializer):
@@ -70,3 +72,8 @@ class TeamUpdateSerializer(serializers.ModelSerializer):
 
 class TransferOwnershipSerializer(serializers.Serializer):
     new_owner_id = serializers.UUIDField()
+
+
+class TeamShortInfoSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    name = serializers.CharField(read_only=True)
