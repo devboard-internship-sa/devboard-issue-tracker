@@ -69,7 +69,7 @@ python manage.py migrate
 Start the Django local development server on default port `8000`:
 
 ```bash
-python manage.py runserver 8000
+uvicorn devboard_issue_tracker.asgi:application --reload --port 8000
 ```
 
 The service will be live at `http://127.0.0.1:8000`.

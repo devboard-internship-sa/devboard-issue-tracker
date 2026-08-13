@@ -1,3 +1,4 @@
+from asgiref.sync import async_to_sync
 from rest_framework import serializers
 
 from shared.repositories.user_repository import UserRepository
@@ -12,7 +13,7 @@ def validate_digits_only(value):
         raise serializers.ValidationError(
             "Phone number must have at least 10 characters."
         )
-    if UserRepository.exists_by_phone_number(value):
+    if async_to_sync(UserRepository.exists_by_phone_number)(value):
         raise serializers.ValidationError(
             "A user with this phone number already exists."
         )
