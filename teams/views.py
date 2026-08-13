@@ -1,3 +1,87 @@
-from django.shortcuts import render
+from asgiref.sync import sync_to_async
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
-# Create your views here.
+from shared.async_views import AsyncAPIView
+from shared.repositories.team_repository import TeamRepository
+from teams.serializers import (
+    TeamCreateSerializer,
+    TeamDetailSerializer,
+    TeamListSerializer,
+    TeamShortInfoSerializer,
+    TeamUpdateSerializer,
+)
+from teams.services import TeamService
+
+
+class TeamsView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=TeamCreateSerializer,
+        responses={201: TeamShortInfoSerializer},
+    )
+    async def post(self, request, format=None):
+        """User creates a team."""
+        serializer = TeamCreateSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        team = await TeamService.create_team_for_user(
+            name=serializer.validated_data["name"],
+            creator_user=request.user,
+        )
+
+        return Response(
+            TeamShortInfoSerializer(team).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(
+        responses={200: TeamListSerializer},
+    )
+    async def get(self, request, format=None):
+        """List teams the current user belongs to."""
+        teams = await TeamRepository.get_teams_by_user_id(user_id=str(request.user.id))
+        serializer = TeamListSerializer(teams, many=True)
+        return Response(serializer.data)
+
+
+class SingleTeamView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: TeamDetailSerializer},
+    )
+    async def get(self, request, team_id, format=None):
+        """Retrieve a team by ID"""
+        team = await TeamRepository.get_team_by_id(team_id)
+        if not team:
+            return Response(
+                {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+        serializer = TeamDetailSerializer(team)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        request=TeamUpdateSerializer,
+        responses={200: TeamShortInfoSerializer},
+    )
+    async def put(self, request, team_id, format=None):
+        """Update team name"""
+        team = await TeamRepository.get_team_by_id(team_id)
+        if not team:
+            return Response(
+                {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = TeamUpdateSerializer(team, data=request.data, partial=True)
+
+        if await sync_to_async(serializer.is_valid)():
+            await sync_to_async(serializer.save)()
+            return Response(
+                TeamShortInfoSerializer(team).data, status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

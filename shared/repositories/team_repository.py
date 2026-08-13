@@ -1,6 +1,8 @@
 from typing import List, Optional
 
+from asgiref.sync import sync_to_async
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 
 from teams.models import Team, TeamMembership, TeamRole
@@ -31,22 +33,26 @@ class TeamRepository:
         return await (
             Team.objects.filter(id=team_id, deleted_at__isnull=True)
             .select_related("created_by")
+            .annotate(member_count=Count("memberships"))
             .afirst()
         )
 
     @staticmethod
     async def create_team(name: str, creator_user: User) -> Team:
-        """Creates a team and assigns creator_user as the owner."""
-        async with transaction.atomic():
-            team = await Team.objects.acreate(name=name, created_by=creator_user)
+        """Creates a team and assigns creator_user as the owner atomically."""
 
-            await TeamMembership.objects.acreate(
-                team=team,
-                user=creator_user,
-                role=TeamRole.OWNER,
-            )
+        @sync_to_async
+        def _create_team_sync():
+            with transaction.atomic():
+                team = Team.objects.create(name=name, created_by=creator_user)
+                TeamMembership.objects.create(
+                    team=team,
+                    user=creator_user,
+                    role=TeamRole.OWNER,
+                )
+                return team
 
-            return team
+        return await _create_team_sync()
 
     @staticmethod
     async def soft_delete_team(team_id: str) -> bool:
