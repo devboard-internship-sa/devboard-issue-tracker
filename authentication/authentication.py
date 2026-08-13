@@ -1,3 +1,4 @@
+from asgiref.sync import async_to_sync
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from jose import JWTError, jwt
 from rest_framework import authentication, exceptions
@@ -35,9 +36,11 @@ class JWTAuthentication(authentication.BaseAuthentication):
         if not user_id_str:
             raise exceptions.AuthenticationFailed("Subject missing in token payload")
 
-        user = UserRepository.get_by_id(user_id_str)
+        user = async_to_sync(UserRepository.get_by_id)(user_id_str)
         if not user:
             raise exceptions.AuthenticationFailed("User inactive or not found")
+
+        user.global_role = payload.get("global_role") or payload.get("role")
 
         return (user, token)
 

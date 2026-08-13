@@ -1,10 +1,9 @@
-from asgiref.sync import async_to_sync
+from asgiref.sync import sync_to_async
 from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from authentication.serializers import (
     AuthLoginSerializer,
@@ -20,12 +19,13 @@ from authentication.serializers import (
     TokenResponseSerializer,
 )
 from devboard_issue_tracker.config import settings
+from shared.async_views import AsyncAPIView
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
 from users.serializers import UserCreateSerializer
 
 
-class RegisterProxyView(APIView):
+class RegisterProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -33,15 +33,15 @@ class RegisterProxyView(APIView):
         responses={201: MessageResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Register a new user and sends a validation email."""
         serializer = AuthRegisterSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         validated_data = serializer.validated_data
 
-        existing_user = UserRepository.get_by_email(validated_data.get("email"))
+        existing_user = await UserRepository.get_by_email(validated_data.get("email"))
         if existing_user:
             return Response(
                 {"message": "User already exists"},
@@ -51,7 +51,7 @@ class RegisterProxyView(APIView):
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/register",
             data=validated_data,
@@ -68,9 +68,9 @@ class RegisterProxyView(APIView):
                 local_creation_success = False
                 error_response = {}
 
-                if create_serializer.is_valid():
+                if await sync_to_async(create_serializer.is_valid)():
                     try:
-                        create_serializer.save()
+                        await sync_to_async(create_serializer.save)()
                         local_creation_success = True
                     except IntegrityError:
                         # Catches DB-level conflicts
@@ -90,7 +90,7 @@ class RegisterProxyView(APIView):
                     internal_headers = {
                         "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
                     }
-                    async_to_sync(ServiceClient.delete)(
+                    await ServiceClient.delete(
                         settings.DEVBOARD_AUTH_URL,
                         f"/api/auth/internal/rollback/{user_id}",
                         headers=internal_headers,
@@ -100,7 +100,7 @@ class RegisterProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class LoginProxyView(APIView):
+class LoginProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -108,16 +108,16 @@ class LoginProxyView(APIView):
         responses={200: TokenResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Authenticate user credentials and return access and refresh tokens."""
         serializer = AuthLoginSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/login",
             data=serializer.validated_data,
@@ -127,7 +127,7 @@ class LoginProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class RefreshTokenProxyView(APIView):
+class RefreshTokenProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -135,16 +135,16 @@ class RefreshTokenProxyView(APIView):
         responses={200: RefreshTokenResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Validate an active refresh token and issue a new access token."""
         serializer = RefreshRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/refresh",
             data=serializer.validated_data,
@@ -154,7 +154,7 @@ class RefreshTokenProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class LogoutTokenProxyView(APIView):
+class LogoutTokenProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -162,16 +162,16 @@ class LogoutTokenProxyView(APIView):
         responses={200: MessageResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Revoke the provided refresh token to invalidate the single user session."""
         serializer = RefreshRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout",
             data=serializer.validated_data,
@@ -181,7 +181,7 @@ class LogoutTokenProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class LogoutAllTokenProxyView(APIView):
+class LogoutAllTokenProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -189,16 +189,16 @@ class LogoutAllTokenProxyView(APIView):
         responses={200: MessageResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Revoke all active refresh tokens associated with the user account."""
         serializer = RefreshRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/logout/all",
             data=serializer.validated_data,
@@ -208,7 +208,7 @@ class LogoutAllTokenProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class ValidateEmailProxyView(APIView):
+class ValidateEmailProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -216,16 +216,16 @@ class ValidateEmailProxyView(APIView):
         responses={200: PasswordResetResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Verify email validation token and revoke existing user sessions."""
         serializer = EmailValidationRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/email/validate",
             data=serializer.validated_data,
@@ -235,7 +235,7 @@ class ValidateEmailProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class ResendEmailValidtionProxyView(APIView):
+class ResendEmailValidtionProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -243,16 +243,16 @@ class ResendEmailValidtionProxyView(APIView):
         responses={200: PasswordResetResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Verify email validation token and revoke existing user sessions."""
         serializer = PasswordResetRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/email/resend-validation",
             data=serializer.validated_data,
@@ -262,17 +262,17 @@ class ResendEmailValidtionProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class ChangePasswordProxyView(APIView):
+class ChangePasswordProxyView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
         request=ChangePasswordRequestSerializer,
         responses={200: MessageResponseSerializer},
     )
-    def post(self, request):
+    async def post(self, request):
         """Changes the logged-in user's password and revokes all active sessions."""
         serializer = ChangePasswordRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         headers = {
@@ -283,7 +283,7 @@ class ChangePasswordProxyView(APIView):
         if auth_header:
             headers["Authorization"] = auth_header
 
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/change",
             data=serializer.validated_data,
@@ -293,7 +293,7 @@ class ChangePasswordProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class ResetPasswordProxyView(APIView):
+class ResetPasswordProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -301,16 +301,16 @@ class ResetPasswordProxyView(APIView):
         responses={200: PasswordResetResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Initiate password reset process by generating a token and emailing the user."""
         serializer = PasswordResetRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/reset",
             data=serializer.validated_data,
@@ -320,7 +320,7 @@ class ResetPasswordProxyView(APIView):
         return Response(data, status=status_code)
 
 
-class ResetPasswordConfirmProxyView(APIView):
+class ResetPasswordConfirmProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(
@@ -328,16 +328,16 @@ class ResetPasswordConfirmProxyView(APIView):
         responses={200: PasswordResetResponseSerializer},
         auth=[],
     )
-    def post(self, request):
+    async def post(self, request):
         """Initiate password reset process by generating a token and emailing the user."""
         serializer = PasswordResetConfirmRequestSerializer(data=request.data)
-        if not serializer.is_valid():
+        if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = async_to_sync(ServiceClient.post)(
+        data, status_code = await ServiceClient.post(
             settings.DEVBOARD_AUTH_URL,
             "/api/auth/password/reset-confirm",
             data=serializer.validated_data,
