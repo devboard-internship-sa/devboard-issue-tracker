@@ -87,3 +87,12 @@ class UserDetailSerializer(serializers.ModelSerializer):
             "profile_picture",
             "phone_number",
         ]
+
+
+class UserMinimalSerializer(serializers.ModelSerializer):
+    """Used inside team membership endpoints."""
+
+    class Meta:
+        model = User
+        fields = ["id", "email", "first_name", "last_name", "profile_picture"]
+        read_only_fields = fields
