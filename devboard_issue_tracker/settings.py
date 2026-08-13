@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "users",
     "authentication",
     "teams",
+    "projects",
     "rest_framework",
     "drf_spectacular",
 ]
