@@ -36,3 +36,4 @@ typing_extensions==4.16.0
 tzdata==2026.3
 uritemplate==4.2.0
 uvicorn==0.52.1
+whitenoise==6.12.0

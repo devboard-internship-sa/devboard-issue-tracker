@@ -12,7 +12,7 @@ class User(models.Model):
     profile_picture = models.ImageField(upload_to="avatars/", null=True, blank=True)
     phone_number = models.CharField(
         max_length=15, null=False, blank=False
-    )  # <-- Removed unique=True
+    )  
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
