@@ -4,14 +4,17 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from authentication.serializers import PasswordResetResponseSerializer
 from shared.async_views import AsyncAPIView
 from shared.repositories.team_repository import TeamRepository
 from teams.serializers import (
     TeamCreateSerializer,
     TeamDetailSerializer,
     TeamListSerializer,
+    TeamMemberAddSerializer,
     TeamShortInfoSerializer,
     TeamUpdateSerializer,
+    TeamWithMembersSerializer,
 )
 from teams.services import TeamService
 
@@ -85,3 +88,81 @@ class SingleTeamView(AsyncAPIView):
                 TeamShortInfoSerializer(team).data, status=status.HTTP_200_OK
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @extend_schema(
+        responses={200: PasswordResetResponseSerializer},
+    )
+    async def delete(self, request, team_id, format=None):
+        """Delete a team"""
+        team = await TeamRepository.get_team_by_id(team_id)
+        if not team:
+            return Response(
+                {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        deleted = await TeamRepository.soft_delete_team(team_id=team_id)
+
+        if deleted:
+            return Response(
+                {"message": "Team deleted successfully"},
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {"message": "Could not delete the team."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class MembersView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=TeamMemberAddSerializer,
+        responses={200: PasswordResetResponseSerializer},
+    )
+    async def post(self, request, team_id, format=None):
+        """Add user to team (Default role: member). Options: admin, member"""
+        serializer = TeamMemberAddSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await TeamService.add_member_to_team(
+            team_id=team_id,
+            user_id=serializer.validated_data["user_id"],
+            role=serializer.validated_data["role"],
+        )
+
+        return Response(
+            {"message": "Team member added successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        responses={200: TeamWithMembersSerializer},
+    )
+    async def get(self, request, team_id, format=None):
+        """List all team members and their team roles"""
+        team = await TeamRepository.get_team_and_team_members(team_id)
+        if not team:
+            return Response(
+                {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+        serializer = TeamWithMembersSerializer(team)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class TeamMemberView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: PasswordResetResponseSerializer},
+    )
+    async def delete(self, request, team_id, user_id, format=None):
+        """Delete member from team. Owner cannot be removed from the team."""
+        await TeamService.remove_member_from_team(team_id=team_id, user_id=user_id)
+
+        return Response(
+            {"message": "Team member deleted successfully"},
+            status=status.HTTP_200_OK,
+        )

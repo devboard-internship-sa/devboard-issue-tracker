@@ -2,7 +2,7 @@ from typing import List, Optional
 
 from asgiref.sync import sync_to_async
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Prefetch
 from django.utils import timezone
 
 from teams.models import Team, TeamMembership, TeamRole
@@ -34,6 +34,25 @@ class TeamRepository:
             Team.objects.filter(id=team_id, deleted_at__isnull=True)
             .select_related("created_by")
             .annotate(member_count=Count("memberships"))
+            .afirst()
+        )
+
+    @staticmethod
+    async def get_team_and_team_members(team_id: str) -> Optional[Team]:
+        """
+        Retrieves a team along with all active memberships + nested user objects
+        """
+        # Prefetch memberships and join their related user objects
+        memberships_prefetch = Prefetch(
+            "memberships",
+            queryset=TeamMembership.objects.select_related("user").order_by(
+                "joined_at"
+            ),
+        )
+
+        return await (
+            Team.objects.filter(id=team_id, deleted_at__isnull=True)
+            .prefetch_related(memberships_prefetch)
             .afirst()
         )
 
@@ -94,7 +113,7 @@ class TeamRepository:
             team_id=team_id, user_id=user_id
         ).afirst()
 
-        if not membership:
+        if not membership or membership.role == TeamRole.OWNER:
             return False
 
         await membership.adelete()

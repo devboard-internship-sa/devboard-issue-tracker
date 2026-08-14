@@ -16,6 +16,21 @@ class TeamMemberReadSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class TeamWithMembersSerializer(serializers.ModelSerializer):
+    """Used for endpoints returning full team info + members list."""
+
+    members = TeamMemberReadSerializer(source="memberships", many=True, read_only=True)
+
+    class Meta:
+        model = Team
+        fields = [
+            "id",
+            "name",
+            "members",
+        ]
+        read_only_fields = fields
+
+
 class TeamMemberAddSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
     role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.MEMBER)
