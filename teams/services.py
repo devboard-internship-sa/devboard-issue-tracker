@@ -1,4 +1,4 @@
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
@@ -52,19 +52,27 @@ class TeamService:
             raise ValidationError(
                 {"new_owner_id": "User is already the owner of this team."}
             )
+        
+        team = await TeamRepository.get_team_by_id(team_id)
+        if not team:
+            raise NotFound("Team does not exist.")
+
+        current_membership = await TeamRepository.get_team_membership(
+            team_id=team_id, user_id=current_user_id
+        )
+        if not current_membership or current_membership.role != TeamRole.OWNER:
+            raise PermissionDenied(
+                "Only the current team owner can transfer team ownership."
+            )
 
         new_owner = await UserRepository.get_by_id(new_owner_id)
         if not new_owner:
             raise NotFound("Target user does not exist or is inactive.")
 
-        team = await TeamRepository.get_team_by_id(team_id)
-        if not team:
-            raise NotFound("Team does not exist.")
-
-        membership = await TeamRepository.get_team_membership(
+        target_membership = await TeamRepository.get_team_membership(
             team_id=team_id, user_id=new_owner_id
         )
-        if not membership:
+        if not target_membership:
             raise ValidationError(
                 {"new_owner_id": "Target user is not a member of this team."}
             )

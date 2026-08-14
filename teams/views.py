@@ -6,6 +6,13 @@ from rest_framework.response import Response
 
 from authentication.serializers import PasswordResetResponseSerializer
 from shared.async_views import AsyncAPIView
+from shared.permissions.team_permissions import (
+    CanDeleteTeam,
+    CanEditTeam,
+    CanManageTeamMembers,
+    CanTransferTeamOwnership,
+    CanViewTeam,
+)
 from shared.repositories.team_repository import TeamRepository
 from teams.serializers import (
     TeamCreateSerializer,
@@ -55,7 +62,17 @@ class TeamsView(AsyncAPIView):
 
 
 class SingleTeamView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewTeam]
+        elif self.request.method == "PUT":
+            permission_classes = [IsAuthenticated, CanEditTeam]
+        elif self.request.method == "DELETE":
+            permission_classes = [IsAuthenticated, CanDeleteTeam]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(
         responses={200: TeamDetailSerializer},
@@ -117,7 +134,15 @@ class SingleTeamView(AsyncAPIView):
 
 
 class MembersView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewTeam]
+        elif self.request.method == "POST":
+            permission_classes = [IsAuthenticated, CanManageTeamMembers]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(
         request=TeamMemberAddSerializer,
@@ -155,7 +180,15 @@ class MembersView(AsyncAPIView):
 
 
 class TeamMemberView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == "PUT":
+            permission_classes = [IsAuthenticated, CanManageTeamMembers]
+        elif self.request.method == "DELETE":
+            permission_classes = [IsAuthenticated, CanManageTeamMembers]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(
         responses={200: PasswordResetResponseSerializer},
@@ -190,7 +223,13 @@ class TeamMemberView(AsyncAPIView):
 
 
 class TransferOwnershipView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == "POST":
+            permission_classes = [IsAuthenticated, CanTransferTeamOwnership]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(
         request=TransferOwnershipSerializer,

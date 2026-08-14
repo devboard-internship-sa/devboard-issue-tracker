@@ -36,12 +36,10 @@ class TeamMemberAddSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.MEMBER)
 
 
-class TeamMemberUpdateRoleSerializer(serializers.ModelSerializer):
+class TeamMemberUpdateRoleSerializer(serializers.Serializer):
     """Allows changing a member's role (admin/member)."""
 
-    class Meta:
-        model = TeamMembership
-        fields = ["role"]
+    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.ADMIN)
 
 
 class TeamListSerializer(serializers.ModelSerializer):

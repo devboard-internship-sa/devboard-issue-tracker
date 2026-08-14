@@ -57,6 +57,14 @@ class TeamRepository:
         )
 
     @staticmethod
+    async def get_team_role(team_id: str, user_id: str) -> str | None:
+        membership = await TeamMembership.objects.filter(
+            team_id=team_id, user_id=user_id, team__deleted_at__isnull=True
+        ).afirst()
+
+        return membership.role if membership else None
+
+    @staticmethod
     async def create_team(name: str, creator_user: User) -> Team:
         """Creates a team and assigns creator_user as the owner atomically."""
 
