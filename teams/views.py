@@ -12,9 +12,11 @@ from teams.serializers import (
     TeamDetailSerializer,
     TeamListSerializer,
     TeamMemberAddSerializer,
+    TeamMemberUpdateRoleSerializer,
     TeamShortInfoSerializer,
     TeamUpdateSerializer,
     TeamWithMembersSerializer,
+    TransferOwnershipSerializer,
 )
 from teams.services import TeamService
 
@@ -164,5 +166,50 @@ class TeamMemberView(AsyncAPIView):
 
         return Response(
             {"message": "Team member deleted successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        request=TeamMemberUpdateRoleSerializer,
+        responses={200: PasswordResetResponseSerializer},
+    )
+    async def put(self, request, team_id, user_id, format=None):
+        """Update local team role (admin/member)"""
+        serializer = TeamMemberUpdateRoleSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await TeamService.update_team_member_role(
+            team_id=team_id, user_id=user_id, role=serializer.validated_data["role"]
+        )
+
+        return Response(
+            {"message": "Team member role updated successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class TransferOwnershipView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=TransferOwnershipSerializer,
+        responses={200: PasswordResetResponseSerializer},
+    )
+    async def post(self, request, team_id, format=None):
+        """Transfer team owner role (Owner only)"""
+        serializer = TransferOwnershipSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await TeamService.transfer_team_ownership(
+            team_id=team_id,
+            current_user_id=request.user.id,
+            new_owner_id=serializer.validated_data["new_owner_id"],
+            role=serializer.validated_data["role"],
+        )
+
+        return Response(
+            {"message": "Team owner role transfered successfully"},
             status=status.HTTP_200_OK,
         )

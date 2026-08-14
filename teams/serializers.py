@@ -43,11 +43,6 @@ class TeamMemberUpdateRoleSerializer(serializers.ModelSerializer):
         model = TeamMembership
         fields = ["role"]
 
-    def validate_role(self, value):
-        if value == TeamRole.OWNER:
-            raise serializers.ValidationError("Cannot set role to 'owner' directly.")
-        return value
-
 
 class TeamListSerializer(serializers.ModelSerializer):
     created_by = UserMinimalSerializer(read_only=True)
@@ -87,6 +82,7 @@ class TeamUpdateSerializer(serializers.ModelSerializer):
 
 class TransferOwnershipSerializer(serializers.Serializer):
     new_owner_id = serializers.UUIDField()
+    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.ADMIN)
 
 
 class TeamShortInfoSerializer(serializers.Serializer):

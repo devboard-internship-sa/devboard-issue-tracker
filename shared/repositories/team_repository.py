@@ -118,3 +118,26 @@ class TeamRepository:
 
         await membership.adelete()
         return True
+
+    @staticmethod
+    async def transfer_ownership(
+        team_id: str,
+        current_owner_id: str,
+        new_owner_id: str,
+        demoted_role: str,
+    ) -> None:
+        """Atomically demotes the current owner and promotes the new owner."""
+
+        @sync_to_async
+        def _transfer_sync():
+            with transaction.atomic():
+                TeamMembership.objects.filter(
+                    team_id=team_id, user_id=current_owner_id
+                ).update(role=demoted_role)
+
+                TeamMembership.objects.filter(
+                    team_id=team_id,
+                    user_id=new_owner_id,
+                ).update(role=TeamRole.OWNER)
+
+        await _transfer_sync()
