@@ -16,22 +16,30 @@ class TeamMemberReadSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class TeamWithMembersSerializer(serializers.ModelSerializer):
+    """Used for endpoints returning full team info + members list."""
+
+    members = TeamMemberReadSerializer(source="memberships", many=True, read_only=True)
+
+    class Meta:
+        model = Team
+        fields = [
+            "id",
+            "name",
+            "members",
+        ]
+        read_only_fields = fields
+
+
 class TeamMemberAddSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
     role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.MEMBER)
 
 
-class TeamMemberUpdateRoleSerializer(serializers.ModelSerializer):
+class TeamMemberUpdateRoleSerializer(serializers.Serializer):
     """Allows changing a member's role (admin/member)."""
 
-    class Meta:
-        model = TeamMembership
-        fields = ["role"]
-
-    def validate_role(self, value):
-        if value == TeamRole.OWNER:
-            raise serializers.ValidationError("Cannot set role to 'owner' directly.")
-        return value
+    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.ADMIN)
 
 
 class TeamListSerializer(serializers.ModelSerializer):
@@ -72,6 +80,7 @@ class TeamUpdateSerializer(serializers.ModelSerializer):
 
 class TransferOwnershipSerializer(serializers.Serializer):
     new_owner_id = serializers.UUIDField()
+    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.ADMIN)
 
 
 class TeamShortInfoSerializer(serializers.Serializer):
