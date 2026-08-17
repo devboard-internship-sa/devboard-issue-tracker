@@ -125,3 +125,37 @@ class ProjectRepository:
                 return project
 
         return await _create_project_sync()
+
+    @staticmethod
+    async def add_project_membership(
+        project: Project,
+        user: User,
+        role: str = ProjectRole.CONTRIBUTOR,
+    ) -> ProjectMembership:
+        """Adds a member to a project."""
+        return await ProjectMembership.objects.acreate(
+            project=project,
+            user=user,
+            role=role,
+        )
+
+    @staticmethod
+    async def update_project_membership(
+        project_id: str,
+        user_id: str,
+        role: str,
+    ) -> bool:
+        """Updates a user's role in a project."""
+        membership = await ProjectMembership.objects.filter(
+            project_id=project_id,
+            user_id=user_id,
+            project__deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
+        ).afirst()
+
+        if not membership:
+            return False
+
+        membership.role = role
+        await membership.asave(update_fields=["role"])
+        return True

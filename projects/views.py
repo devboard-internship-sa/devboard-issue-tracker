@@ -5,16 +5,20 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from authentication.serializers import PasswordResetResponseSerializer
 from projects.serializers import (
     ProjectCreateSerializer,
     ProjectListSerializer,
+    ProjectMemberAddSerializer,
     ProjectShortInfoSerializer,
     ProjectUpdateSerializer,
     ProjectWithMembersSerializer,
 )
+from projects.services import ProjectService
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
     CanEditProject,
+    CanManageProjectMembers,
     CanViewProject,
 )
 from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
@@ -148,6 +152,8 @@ class ProjectMembersView(AsyncAPIView):
     def get_permissions(self):
         if self.request.method == "GET":
             permission_classes = [IsAuthenticated, CanViewProject]
+        elif self.request.method == "POST":
+            permission_classes = [IsAuthenticated, CanManageProjectMembers]
         else:
             permission_classes = [IsAuthenticated]
 
@@ -166,3 +172,24 @@ class ProjectMembersView(AsyncAPIView):
 
         serializer = ProjectWithMembersSerializer(project)
         return Response(serializer.data)
+
+    @extend_schema(
+        request=ProjectMemberAddSerializer,
+        responses={200: PasswordResetResponseSerializer},
+    )
+    async def post(self, request, project_id, format=None):
+        """Assign team member to project (project_admin/contributor/viewer)"""
+        serializer = ProjectMemberAddSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await ProjectService.add_member_to_project(
+            project_id=project_id,
+            user_id=serializer.validated_data["user_id"],
+            role=serializer.validated_data["role"],
+        )
+
+        return Response(
+            {"message": "Project member added successfully"},
+            status=status.HTTP_200_OK,
+        )
