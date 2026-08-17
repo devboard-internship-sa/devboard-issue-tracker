@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from asgiref.sync import sync_to_async
-from django.db import transaction
+from django.db import models, transaction
 from django.db.models import Count, Prefetch
 from django.utils import timezone
 
@@ -18,6 +18,7 @@ class TeamRepository:
             Team.objects.filter(
                 memberships__user_id=user_id,
                 deleted_at__isnull=True,
+                memberships__user__deleted_at__isnull=True,
             )
             .select_related("created_by")
             .distinct()
@@ -33,7 +34,13 @@ class TeamRepository:
         return await (
             Team.objects.filter(id=team_id, deleted_at__isnull=True)
             .select_related("created_by")
-            .annotate(member_count=Count("memberships"))
+            .annotate(
+                member_count=Count(
+                    "memberships",
+                    filter=models.Q(memberships__user__deleted_at__isnull=True),
+                    distinct=True,
+                )
+            )
             .afirst()
         )
 
@@ -45,13 +52,14 @@ class TeamRepository:
         # Prefetch memberships and join their related user objects
         memberships_prefetch = Prefetch(
             "memberships",
-            queryset=TeamMembership.objects.select_related("user").order_by(
-                "joined_at"
-            ),
+            queryset=TeamMembership.objects.filter(user__deleted_at__isnull=True)
+            .select_related("user")
+            .order_by("joined_at"),
         )
 
         return await (
             Team.objects.filter(id=team_id, deleted_at__isnull=True)
+            .select_related("created_by")
             .prefetch_related(memberships_prefetch)
             .afirst()
         )
@@ -59,7 +67,10 @@ class TeamRepository:
     @staticmethod
     async def get_team_role(team_id: str, user_id: str) -> str | None:
         membership = await TeamMembership.objects.filter(
-            team_id=team_id, user_id=user_id, team__deleted_at__isnull=True
+            team_id=team_id,
+            user_id=user_id,
+            team__deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
         ).afirst()
 
         return membership.role if membership else None
@@ -105,20 +116,56 @@ class TeamRepository:
         )
 
     @staticmethod
+    async def update_team_membership(
+        team_id: str,
+        user_id: str,
+        role: str = TeamRole.MEMBER,
+    ) -> bool:
+        """Update user role."""
+        membership = await TeamMembership.objects.filter(
+            team_id=team_id,
+            user_id=user_id,
+            team__deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
+        ).afirst()
+
+        if not membership:
+            return False
+
+        membership.role = role
+        await membership.asave(update_fields=["role"])
+        return True
+
+    @staticmethod
     async def get_team_membership(
         team_id: str, user_id: str
     ) -> Optional[TeamMembership]:
         """Retrieves a specific TeamMembership."""
         return await (
-            TeamMembership.objects.filter(team_id=team_id, user_id=user_id)
+            TeamMembership.objects.filter(
+                team_id=team_id,
+                user_id=user_id,
+                team__deleted_at__isnull=True,
+                user__deleted_at__isnull=True,
+            )
             .select_related("user", "team")
             .afirst()
         )
 
     @staticmethod
+    async def get_team_owner(team_id: str) -> TeamMembership:
+        """Retrieves the team owner."""
+        return await TeamMembership.objects.filter(
+            team_id=team_id,
+            role=TeamRole.OWNER,
+            team__deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
+        ).afirst()
+
+    @staticmethod
     async def delete_team_membership(team_id: str, user_id: str) -> bool:
         membership = await TeamMembership.objects.filter(
-            team_id=team_id, user_id=user_id
+            team_id=team_id, user_id=user_id, team__deleted_at__isnull=True
         ).afirst()
 
         if not membership or membership.role == TeamRole.OWNER:
@@ -140,7 +187,9 @@ class TeamRepository:
         def _transfer_sync():
             with transaction.atomic():
                 TeamMembership.objects.filter(
-                    team_id=team_id, user_id=current_owner_id
+                    team_id=team_id,
+                    user_id=current_owner_id,
+                    role=TeamRole.OWNER,
                 ).update(role=demoted_role)
 
                 TeamMembership.objects.filter(
@@ -149,3 +198,21 @@ class TeamRepository:
                 ).update(role=TeamRole.OWNER)
 
         await _transfer_sync()
+
+    @staticmethod
+    async def get_owned_teams_count(user_id: str) -> int:
+        """Returns how many active teams this user is currently the OWNER of."""
+        return await TeamMembership.objects.filter(
+            user_id=user_id,
+            role=TeamRole.OWNER,
+            team__deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
+        ).acount()
+
+    @staticmethod
+    async def cleanup_user_memberships(user_id: str) -> None:
+        """Removes regular memberships (ADMIN/MEMBER) when user is soft-deleted."""
+        await TeamMembership.objects.filter(
+            user_id=user_id,
+            role__in=[TeamRole.ADMIN, TeamRole.MEMBER],
+        ).adelete()

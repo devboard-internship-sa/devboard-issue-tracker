@@ -243,7 +243,7 @@ class TransferOwnershipView(AsyncAPIView):
 
         await TeamService.transfer_team_ownership(
             team_id=team_id,
-            current_user_id=request.user.id,
+            current_user=request.user,
             new_owner_id=serializer.validated_data["new_owner_id"],
             role=serializer.validated_data["role"],
         )

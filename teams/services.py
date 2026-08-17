@@ -3,6 +3,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from teams.models import TeamRole
+from users.models import User, UserRole
 
 
 class TeamService:
@@ -38,31 +39,45 @@ class TeamService:
     @staticmethod
     async def transfer_team_ownership(
         team_id: str,
-        current_user_id: str,
+        current_user: User,
         new_owner_id: str,
         role: str,
-    ):
-        """Transfers ownership of a team from current_user to another member."""
+    ) -> None:
+        """
+        Transfers ownership of a team to another active member.
+        Permitted for the current team owner or a Super Admin.
+        Guarantees exactly one owner per team.
+        """
+        is_superadmin = (
+            getattr(current_user, "global_role", None) == UserRole.SUPER_ADMIN
+        )
+
         if role == TeamRole.OWNER:
             raise ValidationError(
                 {"role": "Former owner must be demoted to 'admin' or 'member'."}
             )
 
-        if str(current_user_id) == str(new_owner_id):
-            raise ValidationError(
-                {"new_owner_id": "User is already the owner of this team."}
-            )
-        
         team = await TeamRepository.get_team_by_id(team_id)
         if not team:
             raise NotFound("Team does not exist.")
 
-        current_membership = await TeamRepository.get_team_membership(
-            team_id=team_id, user_id=current_user_id
-        )
-        if not current_membership or current_membership.role != TeamRole.OWNER:
+        current_owner_membership = await TeamRepository.get_team_owner(team_id=team_id)
+
+        if not current_owner_membership:
+            raise ValidationError(
+                {"message": "Team does not have an active owner to transfer from."}
+            )
+
+        actual_owner_id = str(current_owner_membership.user_id)
+
+        if not is_superadmin and str(current_user.id) != actual_owner_id:
             raise PermissionDenied(
-                "Only the current team owner can transfer team ownership."
+                "Only the current team owner or a Super Admin can transfer team ownership."
+            )
+
+        if actual_owner_id == str(new_owner_id):
+            raise ValidationError(
+                {"new_owner_id": "Target user is already the owner of this team."}
             )
 
         new_owner = await UserRepository.get_by_id(new_owner_id)
@@ -79,7 +94,7 @@ class TeamService:
 
         await TeamRepository.transfer_ownership(
             team_id=team_id,
-            current_owner_id=current_user_id,
+            current_owner_id=actual_owner_id,
             new_owner_id=new_owner_id,
             demoted_role=role,
         )
@@ -137,5 +152,9 @@ class TeamService:
         if role == TeamRole.OWNER:
             raise ValidationError({"message": "Cannot set role to 'owner' directly."})
 
-        membership.role = role
-        await membership.asave(update_fields=["role"])
+        updated = await TeamRepository.update_team_membership(
+            team_id=team_id, user_id=user_id, role=role
+        )
+
+        if not updated:
+            raise ValidationError({"message": "Could update user role."})

@@ -2,6 +2,9 @@ import uuid
 
 from django.db import models
 
+class UserRole(models.TextChoices):
+    SUPER_ADMIN = "super_admin"
+    STANDARD = "standard"
 
 class User(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

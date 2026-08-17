@@ -1,5 +1,4 @@
 from asgiref.sync import sync_to_async
-from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -7,8 +6,11 @@ from rest_framework.response import Response
 
 from authentication.serializers import MessageResponseSerializer
 from devboard_issue_tracker.config import settings
+from shared.async_views import AsyncAPIView
+from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
+from shared.services.user_sync import create_local_user_with_rollback
 from users.serializers import (
     AdminCreateUserSerializer,
     UserCreateSerializer,
@@ -17,7 +19,6 @@ from users.serializers import (
     UserUpdateSerializer,
 )
 
-from shared.async_views import AsyncAPIView 
 
 class UserListView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
@@ -73,39 +74,10 @@ class UserListView(AsyncAPIView):
                 local_user_data.pop("global_role", None)
                 local_user_data["id"] = user_id
 
-                create_serializer = UserCreateSerializer(data=local_user_data)
-
-                local_creation_success = False
-                error_response = {}
-
-                if await sync_to_async(create_serializer.is_valid)():
-                    try:
-                        await sync_to_async(create_serializer.save)()
-                        local_creation_success = True
-                    except IntegrityError:
-                        # Catches DB-level conflicts
-                        error_response = {
-                            "message": "Failed due to a database conflict."
-                        }
-                    except Exception as e:
-                        # Catches any unexpected ORM exceptions
-                        error_response = {
-                            "message": f"Database creation failed: {str(e)}"
-                        }
-                else:
-                    error_response = create_serializer.errors
-
-                # ROLLBACK
-                if not local_creation_success:
-                    internal_headers = {
-                        "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-                    }
-                    await ServiceClient.delete(
-                        settings.DEVBOARD_AUTH_URL,
-                        f"/api/auth/internal/rollback/{user_id}",
-                        headers=internal_headers,
-                    )
-                    return Response(error_response, status=status.HTTP_400_BAD_REQUEST)
+                _, response = await create_local_user_with_rollback(
+                    user_id=user_id, local_user_data=local_user_data
+                )
+                return response
 
         return Response(data, status=status_code)
 
@@ -157,12 +129,36 @@ class UserView(AsyncAPIView):
         responses={200: MessageResponseSerializer},
     )
     async def delete(self, request, user_id, format=None):
-        """Deletes a user and revokes all active sessions. Target user deleting their
-        own account and Super Admin deleting any user."""
+        """
+        Deletes a user and revokes all active sessions. Target user deleting their
+        own account and Super Admin deleting any user.
+        Blocks deletion if the user is the owner of any active team.
+        """
         user = await UserRepository.get_by_id(user_id)
         if not user:
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        is_self = str(request.user.id) == str(user_id)
+        is_superadmin = getattr(request.user, "global_role", None) == "super_admin"
+
+        if not (is_self or is_superadmin):
+            return Response(
+                {"message": "You do not have permission to delete this profile."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        owned_teams_count = await TeamRepository.get_owned_teams_count(str(user_id))
+        if owned_teams_count > 0:
+            return Response(
+                {
+                    "message": (
+                        f"Cannot delete account. User is the owner of {owned_teams_count} team(s). "
+                        "Please transfer ownership or delete the team(s) first."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         headers = {
@@ -179,6 +175,8 @@ class UserView(AsyncAPIView):
         )
 
         if status_code == status.HTTP_200_OK:
+            await TeamRepository.cleanup_user_memberships(str(user_id))
+
             await UserRepository.soft_delete(user)
             return Response(
                 {"message": "User deleted successfully"},
