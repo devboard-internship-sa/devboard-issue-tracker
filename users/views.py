@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from authentication.serializers import MessageResponseSerializer
 from devboard_issue_tracker.config import settings
 from shared.async_views import AsyncAPIView
+from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
@@ -128,12 +129,36 @@ class UserView(AsyncAPIView):
         responses={200: MessageResponseSerializer},
     )
     async def delete(self, request, user_id, format=None):
-        """Deletes a user and revokes all active sessions. Target user deleting their
-        own account and Super Admin deleting any user."""
+        """
+        Deletes a user and revokes all active sessions. Target user deleting their
+        own account and Super Admin deleting any user.
+        Blocks deletion if the user is the owner of any active team.
+        """
         user = await UserRepository.get_by_id(user_id)
         if not user:
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        is_self = str(request.user.id) == str(user_id)
+        is_superadmin = getattr(request.user, "global_role", None) == "super_admin"
+
+        if not (is_self or is_superadmin):
+            return Response(
+                {"message": "You do not have permission to delete this profile."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        owned_teams_count = await TeamRepository.get_owned_teams_count(str(user_id))
+        if owned_teams_count > 0:
+            return Response(
+                {
+                    "message": (
+                        f"Cannot delete account. User is the owner of {owned_teams_count} team(s). "
+                        "Please transfer ownership or delete the team(s) first."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         headers = {
@@ -150,6 +175,8 @@ class UserView(AsyncAPIView):
         )
 
         if status_code == status.HTTP_200_OK:
+            await TeamRepository.cleanup_user_memberships(str(user_id))
+
             await UserRepository.soft_delete(user)
             return Response(
                 {"message": "User deleted successfully"},
