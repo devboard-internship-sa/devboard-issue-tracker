@@ -7,6 +7,7 @@ from teams.views import (
     TeamsView,
     TransferOwnershipView,
 )
+from projects.views import SingleProjectView
 
 urlpatterns = [
     path("", TeamsView.as_view(), name="teams"),
@@ -22,4 +23,5 @@ urlpatterns = [
         TransferOwnershipView.as_view(),
         name="transfer_ownership",
     ),
+    path("<uuid:team_id>/projects", SingleProjectView.as_view(), name="projects"),
 ]
