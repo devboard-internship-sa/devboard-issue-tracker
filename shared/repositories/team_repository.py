@@ -105,6 +105,24 @@ class TeamRepository:
         )
 
     @staticmethod
+    async def update_team_membership(
+        team_id: Team,
+        user_id: User,
+        role: str = TeamRole.MEMBER,
+    ) -> TeamMembership:
+        """Update user role."""
+        membership = await TeamMembership.objects.filter(
+            team_id=team_id, user_id=user_id
+        ).afirst()
+
+        if not membership:
+            return False
+
+        membership.role = role
+        await membership.asave(update_fields=["role"])
+        return True
+
+    @staticmethod
     async def get_team_membership(
         team_id: str, user_id: str
     ) -> Optional[TeamMembership]:

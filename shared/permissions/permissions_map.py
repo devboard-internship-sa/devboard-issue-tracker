@@ -1,3 +1,6 @@
+from teams.models import TeamRole
+
+
 class Perm:
     TEAM_VIEW = "team:view"
     TEAM_EDIT = "team:edit"
@@ -7,19 +10,19 @@ class Perm:
 
 
 TEAM_ROLE_PERMISSIONS = {
-    "owner": {
+    TeamRole.OWNER: {
         Perm.TEAM_VIEW,
         Perm.TEAM_EDIT,
         Perm.TEAM_DELETE,
         Perm.TEAM_MANAGE_MEMBERS,
         Perm.TEAM_TRANSFER_OWNERSHIP,
     },
-    "admin": {
+    TeamRole.ADMIN: {
         Perm.TEAM_VIEW,
         Perm.TEAM_EDIT,
         Perm.TEAM_MANAGE_MEMBERS,
     },
-    "member": {
+    TeamRole.MEMBER: {
         Perm.TEAM_VIEW,
     },
 }

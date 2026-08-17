@@ -1,5 +1,4 @@
 from asgiref.sync import sync_to_async
-from django.db import IntegrityError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -22,6 +21,7 @@ from devboard_issue_tracker.config import settings
 from shared.async_views import AsyncAPIView
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
+from shared.services.user_sync import create_local_user_with_rollback
 from users.serializers import UserCreateSerializer
 
 
@@ -64,38 +64,11 @@ class RegisterProxyView(AsyncAPIView):
             if user_id:
                 local_user_data = {**validated_data, "id": user_id}
 
-                create_serializer = UserCreateSerializer(data=local_user_data)
-                local_creation_success = False
-                error_response = {}
-
-                if await sync_to_async(create_serializer.is_valid)():
-                    try:
-                        await sync_to_async(create_serializer.save)()
-                        local_creation_success = True
-                    except IntegrityError:
-                        # Catches DB-level conflicts
-                        error_response = {
-                            "message": "Failed due to a database conflict."
-                        }
-                    except Exception as e:
-                        # Catches any unexpected ORM exceptions
-                        error_response = {
-                            "message": f"Database creation failed: {str(e)}"
-                        }
-                else:
-                    error_response = create_serializer.errors
-
-                # ROLLBACK
-                if not local_creation_success:
-                    internal_headers = {
-                        "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-                    }
-                    await ServiceClient.delete(
-                        settings.DEVBOARD_AUTH_URL,
-                        f"/api/auth/internal/rollback/{user_id}",
-                        headers=internal_headers,
-                    )
-                    return Response(error_response, status=status.HTTP_400_BAD_REQUEST)
+                success, failure_response = await create_local_user_with_rollback(
+                    user_id=user_id, local_user_data=local_user_data
+                )
+                if not success:
+                    return failure_response
 
         return Response(data, status=status_code)
 

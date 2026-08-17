@@ -52,7 +52,7 @@ class TeamService:
             raise ValidationError(
                 {"new_owner_id": "User is already the owner of this team."}
             )
-        
+
         team = await TeamRepository.get_team_by_id(team_id)
         if not team:
             raise NotFound("Team does not exist.")
@@ -137,5 +137,9 @@ class TeamService:
         if role == TeamRole.OWNER:
             raise ValidationError({"message": "Cannot set role to 'owner' directly."})
 
-        membership.role = role
-        await membership.asave(update_fields=["role"])
+        updated = await TeamRepository.update_team_membership(
+            team_id=team_id, user_id=user_id, role=role
+        )
+
+        if not updated:
+            raise ValidationError({"message": "Could update user role."})

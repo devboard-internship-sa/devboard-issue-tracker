@@ -33,13 +33,17 @@ class TeamWithMembersSerializer(serializers.ModelSerializer):
 
 class TeamMemberAddSerializer(serializers.Serializer):
     user_id = serializers.UUIDField()
-    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.MEMBER)
+    role = serializers.ChoiceField(
+        choices=[TeamRole.MEMBER, TeamRole.ADMIN], default=TeamRole.MEMBER
+    )
 
 
 class TeamMemberUpdateRoleSerializer(serializers.Serializer):
     """Allows changing a member's role (admin/member)."""
 
-    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.ADMIN)
+    role = serializers.ChoiceField(
+        choices=[TeamRole.ADMIN, TeamRole.MEMBER], default=TeamRole.ADMIN
+    )
 
 
 class TeamListSerializer(serializers.ModelSerializer):
@@ -80,7 +84,9 @@ class TeamUpdateSerializer(serializers.ModelSerializer):
 
 class TransferOwnershipSerializer(serializers.Serializer):
     new_owner_id = serializers.UUIDField()
-    role = serializers.ChoiceField(choices=TeamRole.choices, default=TeamRole.ADMIN)
+    role = serializers.ChoiceField(
+        choices=[TeamRole.MEMBER, TeamRole.ADMIN], default=TeamRole.ADMIN
+    )
 
 
 class TeamShortInfoSerializer(serializers.Serializer):
