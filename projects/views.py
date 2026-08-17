@@ -5,17 +5,44 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from projects.serializers import ProjectCreateSerializer, ProjectShortInfoSerializer
+from projects.serializers import (
+    ProjectCreateSerializer,
+    ProjectListSerializer,
+    ProjectShortInfoSerializer,
+    ProjectUpdateSerializer,
+    ProjectWithMembersSerializer,
+)
 from shared.async_views import AsyncAPIView
-from shared.permissions.team_permissions import CanCreateProject
+from shared.permissions.project_permissions import (
+    CanEditProject,
+    CanViewProject,
+)
+from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 
 
-class SingleProjectView(AsyncAPIView):
+class ProjectsView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: ProjectListSerializer},
+    )
+    async def get(self, request, format=None):
+        """List all projects accessible by current user."""
+        projects = await ProjectRepository.get_projects_by_user_id(
+            user_id=str(request.user.id)
+        )
+        serializer = ProjectListSerializer(projects, many=True)
+        return Response(serializer.data)
+
+
+class SingleProjectInTeamView(AsyncAPIView):
     def get_permissions(self):
         if self.request.method == "POST":
             permission_classes = [IsAuthenticated, CanCreateProject]
+        elif self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewTeam]
         else:
             permission_classes = [IsAuthenticated]
 
@@ -53,3 +80,89 @@ class SingleProjectView(AsyncAPIView):
             ProjectShortInfoSerializer(project).data,
             status=status.HTTP_201_CREATED,
         )
+
+    @extend_schema(
+        responses={200: ProjectListSerializer},
+    )
+    async def get(self, request, team_id, format=None):
+        """List projects belonging to a specific team."""
+        team = await TeamRepository.get_team_by_id(team_id)
+        if not team:
+            return Response(
+                {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        projects = await ProjectRepository.get_projects_by_team_id(team_id=team_id)
+        serializer = ProjectListSerializer(projects, many=True)
+        return Response(serializer.data)
+
+
+class SingleProjectView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method == "PUT":
+            permission_classes = [IsAuthenticated, CanEditProject]
+        elif self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewProject]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        responses={200: ProjectListSerializer},
+    )
+    async def get(self, request, project_id, format=None):
+        """Fetch project details."""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = ProjectListSerializer(project)
+        return Response(serializer.data)
+
+    @extend_schema(
+        request=ProjectUpdateSerializer,
+        responses={200: ProjectShortInfoSerializer},
+    )
+    async def put(self, request, project_id, format=None):
+        """Update project name, description"""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = ProjectUpdateSerializer(project, data=request.data, partial=True)
+
+        if await sync_to_async(serializer.is_valid)():
+            await sync_to_async(serializer.save)()
+            return Response(
+                ProjectShortInfoSerializer(project).data, status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ProjectMembersView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewProject]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        responses={200: ProjectWithMembersSerializer},
+    )
+    async def get(self, request, project_id, format=None):
+        """List project members and roles"""
+        project = await ProjectRepository.get_project_and_project_members(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = ProjectWithMembersSerializer(project)
+        return Response(serializer.data)

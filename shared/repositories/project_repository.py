@@ -30,6 +30,25 @@ class ProjectRepository:
         return projects
 
     @staticmethod
+    async def get_projects_by_team_id(team_id: str) -> List[Project]:
+        """Retrieves all active projects in a specific team."""
+        projects = []
+        queryset = (
+            Project.objects.filter(
+                team_id=team_id,
+                deleted_at__isnull=True,
+                team__deleted_at__isnull=True,
+            )
+            .select_related("created_by", "team")
+            .order_by("created_at")
+        )
+
+        async for project in queryset:
+            projects.append(project)
+
+        return projects
+
+    @staticmethod
     async def get_project_by_id(project_id: str) -> Optional[Project]:
         return await (
             Project.objects.filter(
@@ -66,16 +85,21 @@ class ProjectRepository:
         )
 
     @staticmethod
-    async def get_project_role(project_id: str, user_id: str) -> str | None:
-        membership = await ProjectMembership.objects.filter(
-            project_id=project_id,
-            user_id=user_id,
-            project__deleted_at__isnull=True,
-            project__team__deleted_at__isnull=True,
-            user__deleted_at__isnull=True,
-        ).afirst()
-
-        return membership.role if membership else None
+    async def get_project_membership(
+        project_id: str, user_id: str
+    ) -> Optional[ProjectMembership]:
+        """Retrieves a project membership for an active user and active project."""
+        return await (
+            ProjectMembership.objects.filter(
+                project_id=project_id,
+                user_id=user_id,
+                project__deleted_at__isnull=True,
+                project__team__deleted_at__isnull=True,
+                user__deleted_at__isnull=True,
+            )
+            .select_related("project", "user")
+            .afirst()
+        )
 
     @staticmethod
     async def create_project(data: dict, team_id: str, creator_user: User) -> Project:
