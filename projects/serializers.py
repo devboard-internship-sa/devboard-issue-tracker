@@ -20,7 +20,7 @@ class ProjectUpdateSerializer(serializers.ModelSerializer):
 class ProjectShortInfoSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
-        fields = ["id", "name", "key", "description", "is_archived"]
+        fields = ["id", "name", "key", "description"]
         read_only_fields = fields
 
 
@@ -38,7 +38,6 @@ class ProjectListSerializer(serializers.ModelSerializer):
             "team",
             "created_by",
             "created_at",
-            "is_archived",
         ]
         read_only_fields = fields
 

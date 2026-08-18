@@ -33,7 +33,6 @@ class Project(models.Model):
         related_name="created_projects",
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    is_archived = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

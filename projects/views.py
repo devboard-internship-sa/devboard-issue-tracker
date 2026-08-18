@@ -10,6 +10,7 @@ from projects.serializers import (
     ProjectCreateSerializer,
     ProjectListSerializer,
     ProjectMemberAddSerializer,
+    ProjectMemberUpdateRoleSerializer,
     ProjectShortInfoSerializer,
     ProjectUpdateSerializer,
     ProjectWithMembersSerializer,
@@ -30,6 +31,7 @@ class ProjectsView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
+        operation_id="projects_list",
         responses={200: ProjectListSerializer},
     )
     async def get(self, request, format=None):
@@ -148,7 +150,7 @@ class SingleProjectView(AsyncAPIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class ProjectMembersView(AsyncAPIView):
+class MembersView(AsyncAPIView):
     def get_permissions(self):
         if self.request.method == "GET":
             permission_classes = [IsAuthenticated, CanViewProject]
@@ -191,5 +193,51 @@ class ProjectMembersView(AsyncAPIView):
 
         return Response(
             {"message": "Project member added successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ProjectMemberView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method in ["PUT", "DELETE"]:
+            permission_classes = [IsAuthenticated, CanManageProjectMembers]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def delete(self, request, project_id, user_id, format=None):
+        """Delete member from project. Owner cannot be removed from the project."""
+        await ProjectService.remove_member_from_project(
+            project_id=project_id, user_id=user_id
+        )
+
+        return Response(
+            {"message": "Project member deleted successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        operation_id="projects_members_update_role",
+        request=ProjectMemberUpdateRoleSerializer,
+        responses={200: dict},
+    )
+    async def put(self, request, project_id, user_id, format=None):
+        """Update user's project role (project_admin/contributor/viewer)"""
+        serializer = ProjectMemberUpdateRoleSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await ProjectService.update_project_member_role(
+            project_id=project_id,
+            user_id=user_id,
+            role=serializer.validated_data["role"],
+        )
+
+        return Response(
+            {"message": "Project member role updated successfully"},
             status=status.HTTP_200_OK,
         )

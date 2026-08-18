@@ -44,3 +44,67 @@ class ProjectService:
         return await ProjectRepository.add_project_membership(
             project=project, user=user, role=role
         )
+
+    @staticmethod
+    async def remove_member_from_project(project_id: str, user_id: str) -> None:
+        """Validates business rules and deletes a member from a project."""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            raise NotFound("Project not found")
+
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            raise NotFound("User does not exist or is inactive.")
+
+        membership = await ProjectRepository.get_project_membership(
+            project_id=project_id, user_id=user_id
+        )
+        if not membership:
+            raise NotFound("User is not a member of this project.")
+
+        if membership.role == ProjectRole.OWNER:
+            raise ValidationError(
+                {"message": "Owner cannot be removed from the project."}
+            )
+
+        deleted = await ProjectRepository.delete_project_membership(
+            project_id=project_id, user_id=user_id
+        )
+        if not deleted:
+            raise ValidationError({"message": "Could not remove member from project."})
+
+    @staticmethod
+    async def update_project_member_role(
+        project_id: str, user_id: str, role: str
+    ) -> None:
+        """Validates business rules and updates a project member's role."""
+        if role == ProjectRole.OWNER:
+            raise ValidationError(
+                {"role": "Cannot set role to 'owner' directly. Use ownership transfer."}
+            )
+
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            raise NotFound("Project does not exist.")
+
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            raise NotFound("User does not exist or is inactive.")
+
+        membership = await ProjectRepository.get_project_membership(
+            project_id=project_id, user_id=user_id
+        )
+        if not membership:
+            raise NotFound("User is not a member of this project.")
+
+        if membership.role == ProjectRole.OWNER:
+            raise ValidationError(
+                {"role": "Cannot change the role of the project owner."}
+            )
+
+        updated = await ProjectRepository.update_project_membership(
+            project_id=project_id, user_id=user_id, role=role
+        )
+
+        if not updated:
+            raise ValidationError({"message": "Could not update project member role."})

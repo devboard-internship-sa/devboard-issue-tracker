@@ -52,6 +52,7 @@ class TeamsView(AsyncAPIView):
         )
 
     @extend_schema(
+        operation_id="teams_list",
         responses={200: TeamListSerializer},
     )
     async def get(self, request, format=None):

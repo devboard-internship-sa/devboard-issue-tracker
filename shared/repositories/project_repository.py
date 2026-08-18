@@ -114,7 +114,6 @@ class ProjectRepository:
                     key=data["key"].upper(),
                     description=data.get("description", ""),
                     created_by=creator_user,
-                    is_archived=False,
                 )
 
                 ProjectMembership.objects.create(
@@ -150,6 +149,7 @@ class ProjectRepository:
             project_id=project_id,
             user_id=user_id,
             project__deleted_at__isnull=True,
+            project__team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
         ).afirst()
 
@@ -158,4 +158,18 @@ class ProjectRepository:
 
         membership.role = role
         await membership.asave(update_fields=["role"])
+        return True
+
+    @staticmethod
+    async def delete_project_membership(project_id: str, user_id: str) -> bool:
+        membership = await ProjectMembership.objects.filter(
+            project_id=project_id,
+            user_id=user_id,
+            project__deleted_at__isnull=True,
+        ).afirst()
+
+        if not membership or membership.role == ProjectRole.OWNER:
+            return False
+
+        await membership.adelete()
         return True

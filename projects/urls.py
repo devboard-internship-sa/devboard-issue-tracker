@@ -1,13 +1,23 @@
 from django.urls import path
 
-from projects.views import ProjectMembersView, ProjectsView, SingleProjectView
+from projects.views import (
+    MembersView,
+    ProjectMemberView,
+    ProjectsView,
+    SingleProjectView,
+)
 
 urlpatterns = [
     path("", ProjectsView.as_view(), name="projects"),
     path("<uuid:project_id>", SingleProjectView.as_view(), name="project_detail"),
     path(
         "<uuid:project_id>/members",
-        ProjectMembersView.as_view(),
+        MembersView.as_view(),
         name="project_members",
+    ),
+    path(
+        "<uuid:project_id>/members/<uuid:user_id>",
+        ProjectMemberView.as_view(),
+        name="project_member",
     ),
 ]
