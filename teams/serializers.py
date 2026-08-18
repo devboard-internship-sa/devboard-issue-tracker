@@ -82,7 +82,7 @@ class TeamUpdateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
 
-class TransferOwnershipSerializer(serializers.Serializer):
+class TransferTeamOwnershipSerializer(serializers.Serializer):
     new_owner_id = serializers.UUIDField()
     role = serializers.ChoiceField(
         choices=[TeamRole.MEMBER, TeamRole.ADMIN], default=TeamRole.ADMIN

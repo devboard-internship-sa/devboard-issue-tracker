@@ -22,7 +22,6 @@ from shared.async_views import AsyncAPIView
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
-from users.serializers import UserCreateSerializer
 
 
 class RegisterProxyView(AsyncAPIView):

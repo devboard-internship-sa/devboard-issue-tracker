@@ -1,15 +1,12 @@
-import logging
-
 from asgiref.sync import sync_to_async
 from django.db import IntegrityError
 from rest_framework import status
 from rest_framework.response import Response
 
 from devboard_issue_tracker.config import settings
+from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
 from users.serializers import UserCreateSerializer
-
-logger = logging.getLogger(__name__)
 
 
 async def create_local_user_with_rollback(

@@ -1,8 +1,12 @@
+import asyncio
+
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
+from shared.serializers.email import ResourceType
+from shared.services.email_dispatcher import send_email_with_retry
 from teams.models import TeamRole
 from users.models import User, UserRole
 
@@ -35,7 +39,30 @@ class TeamService:
         if role == TeamRole.OWNER:
             raise ValidationError("Cannot set role to 'owner' directly.")
 
-        return await TeamRepository.add_team_membership(team=team, user=user, role=role)
+        membership = await TeamRepository.add_team_membership(
+            team=team, user=user, role=role
+        )
+
+        email_payload = {
+            "resource_name": team.name,
+            "member": {
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+            },
+            "email": user.email,
+            "resource_type": ResourceType.TEAM,
+        }
+
+        asyncio.create_task(
+            send_email_with_retry(
+                endpoint="/api/email/member-assign",
+                payload=email_payload,
+                max_retries=3,
+                base_delay=1.0,
+            )
+        )
+
+        return membership
 
     @staticmethod
     async def transfer_team_ownership(
