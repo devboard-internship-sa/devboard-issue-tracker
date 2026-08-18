@@ -23,7 +23,7 @@ from teams.serializers import (
     TeamShortInfoSerializer,
     TeamUpdateSerializer,
     TeamWithMembersSerializer,
-    TransferOwnershipSerializer,
+    TransferTeamOwnershipSerializer,
 )
 from teams.services import TeamService
 
@@ -233,12 +233,13 @@ class TransferOwnershipView(AsyncAPIView):
         return [permission() for permission in permission_classes]
 
     @extend_schema(
-        request=TransferOwnershipSerializer,
+        operation_id="teams_transfer_ownership",
+        request=TransferTeamOwnershipSerializer,
         responses={200: PasswordResetResponseSerializer},
     )
     async def post(self, request, team_id, format=None):
         """Transfer team owner role (Owner or app super admin)"""
-        serializer = TransferOwnershipSerializer(data=request.data)
+        serializer = TransferTeamOwnershipSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

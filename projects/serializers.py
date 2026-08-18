@@ -94,7 +94,7 @@ class ProjectMemberUpdateRoleSerializer(serializers.Serializer):
     )
 
 
-class TransferOwnershipSerializer(serializers.Serializer):
+class TransferProjectOwnershipSerializer(serializers.Serializer):
     new_owner_id = serializers.UUIDField()
     role = serializers.ChoiceField(
         choices=[

@@ -9,6 +9,7 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str = Field(..., min_length=1)
     DEVBOARD_AUTH_URL: str = Field(..., min_length=1)
+    DEVBOARD_EMAIL_URL: str = Field(..., min_length=1)
 
     JWT_SECRET_KEY: SecretStr = Field(..., min_length=32)
     ALGORITHM: str = Field(default="HS256")

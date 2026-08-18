@@ -22,7 +22,6 @@ from shared.async_views import AsyncAPIView
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
-from users.serializers import UserCreateSerializer
 
 
 class RegisterProxyView(AsyncAPIView):
@@ -205,10 +204,14 @@ class ValidateEmailProxyView(AsyncAPIView):
             headers=internal_headers,
         )
 
+        if status_code == status.HTTP_200_OK and data and "user_id" in data:
+            user_id = data["user_id"]
+            await UserRepository.validate_user(user_id=user_id)
+
         return Response(data, status=status_code)
 
 
-class ResendEmailValidtionProxyView(AsyncAPIView):
+class ResendEmailValidationProxyView(AsyncAPIView):
     permission_classes = [AllowAny]
 
     @extend_schema(

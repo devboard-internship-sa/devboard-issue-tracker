@@ -14,7 +14,7 @@ from projects.serializers import (
     ProjectShortInfoSerializer,
     ProjectUpdateSerializer,
     ProjectWithMembersSerializer,
-    TransferOwnershipSerializer,
+    TransferProjectOwnershipSerializer,
 )
 from projects.services import ProjectService
 from shared.async_views import AsyncAPIView
@@ -277,12 +277,12 @@ class ProjectTransferOwnershipView(AsyncAPIView):
 
     @extend_schema(
         operation_id="projects_transfer_ownership",
-        request=TransferOwnershipSerializer,
+        request=TransferProjectOwnershipSerializer,
         responses={200: dict},
     )
     async def post(self, request, project_id, format=None):
         """Transfer project owner role, done by project owner/team owner/super admin"""
-        serializer = TransferOwnershipSerializer(data=request.data)
+        serializer = TransferProjectOwnershipSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
