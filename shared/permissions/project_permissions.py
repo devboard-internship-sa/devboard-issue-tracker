@@ -37,3 +37,7 @@ class CanDeleteProject(HasProjectPermission):
 
 class CanManageProjectMembers(HasProjectPermission):
     required_permission = Perm.PROJECT_MANAGE_MEMBERS
+
+
+class CanTransferProjectOwnership(HasProjectPermission):
+    required_permission = Perm.PROJECT_TRANSFER_OWNERSHIP

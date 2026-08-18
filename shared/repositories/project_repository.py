@@ -3,6 +3,7 @@ from typing import List, Optional
 from asgiref.sync import sync_to_async
 from django.db import transaction
 from django.db.models import Prefetch
+from django.utils import timezone
 
 from projects.models import Project, ProjectMembership, ProjectRole
 from users.models import User
@@ -126,6 +127,16 @@ class ProjectRepository:
         return await _create_project_sync()
 
     @staticmethod
+    async def soft_delete_project(project_id: str) -> bool:
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return False
+
+        project.deleted_at = timezone.now()
+        await project.asave(update_fields=["deleted_at"])
+        return True
+
+    @staticmethod
     async def add_project_membership(
         project: Project,
         user: User,
@@ -173,3 +184,43 @@ class ProjectRepository:
 
         await membership.adelete()
         return True
+
+    @staticmethod
+    async def get_project_owner(project_id: str) -> Optional[ProjectMembership]:
+        """Retrieves the active owner membership of a project."""
+        return await (
+            ProjectMembership.objects.filter(
+                project_id=project_id,
+                role=ProjectRole.OWNER,
+                project__deleted_at__isnull=True,
+                project__team__deleted_at__isnull=True,
+                user__deleted_at__isnull=True,
+            )
+            .select_related("user")
+            .afirst()
+        )
+
+    @staticmethod
+    async def transfer_ownership(
+        project_id: str,
+        current_owner_id: str,
+        new_owner_id: str,
+        demoted_role: str,
+    ) -> None:
+        """Atomically demotes the current project owner and promotes the new owner."""
+
+        @sync_to_async
+        def _transfer_sync():
+            with transaction.atomic():
+                ProjectMembership.objects.filter(
+                    project_id=project_id,
+                    user_id=current_owner_id,
+                    role=ProjectRole.OWNER,
+                ).update(role=demoted_role)
+
+                ProjectMembership.objects.filter(
+                    project_id=project_id,
+                    user_id=new_owner_id,
+                ).update(role=ProjectRole.OWNER)
+
+        await _transfer_sync()

@@ -108,3 +108,58 @@ class ProjectService:
 
         if not updated:
             raise ValidationError({"message": "Could not update project member role."})
+
+    @staticmethod
+    async def transfer_project_ownership(
+        project_id: str,
+        new_owner_id: str,
+        role: str,
+    ) -> None:
+        """
+        Transfers ownership of a project to another active project member.
+        Guarantees exactly one owner per project.
+        """
+        if role == ProjectRole.OWNER:
+            raise ValidationError(
+                {
+                    "role": "Former owner must be demoted to 'project_admin', 'contributor', or 'viewer'."
+                }
+            )
+
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            raise NotFound("Project does not exist.")
+
+        current_owner_membership = await ProjectRepository.get_project_owner(
+            project_id=project_id
+        )
+        if not current_owner_membership:
+            raise ValidationError(
+                {"message": "Project does not have an active owner to transfer from."}
+            )
+
+        actual_owner_id = str(current_owner_membership.user_id)
+
+        if actual_owner_id == str(new_owner_id):
+            raise ValidationError(
+                {"new_owner_id": "Target user is already the owner of this project."}
+            )
+
+        new_owner = await UserRepository.get_by_id(str(new_owner_id))
+        if not new_owner:
+            raise NotFound("Target user does not exist or is inactive.")
+
+        target_membership = await ProjectRepository.get_project_membership(
+            project_id=project_id, user_id=str(new_owner_id)
+        )
+        if not target_membership:
+            raise ValidationError(
+                {"new_owner_id": "Target user is not a member of this project."}
+            )
+
+        await ProjectRepository.transfer_ownership(
+            project_id=project_id,
+            current_owner_id=actual_owner_id,
+            new_owner_id=str(new_owner_id),
+            demoted_role=role,
+        )

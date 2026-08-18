@@ -92,3 +92,15 @@ class ProjectMemberUpdateRoleSerializer(serializers.Serializer):
         ],
         default=ProjectRole.VIEWER,
     )
+
+
+class TransferOwnershipSerializer(serializers.Serializer):
+    new_owner_id = serializers.UUIDField()
+    role = serializers.ChoiceField(
+        choices=[
+            ProjectRole.VIEWER,
+            ProjectRole.CONTRIBUTOR,
+            ProjectRole.PROJECT_ADMIN,
+        ],
+        default=ProjectRole.PROJECT_ADMIN,
+    )

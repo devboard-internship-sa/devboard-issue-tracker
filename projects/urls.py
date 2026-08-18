@@ -4,6 +4,7 @@ from projects.views import (
     MembersView,
     ProjectMemberView,
     ProjectsView,
+    ProjectTransferOwnershipView,
     SingleProjectView,
 )
 
@@ -19,5 +20,10 @@ urlpatterns = [
         "<uuid:project_id>/members/<uuid:user_id>",
         ProjectMemberView.as_view(),
         name="project_member",
+    ),
+    path(
+        "<uuid:project_id>/transfer-ownership",
+        ProjectTransferOwnershipView.as_view(),
+        name="project_transfer_ownership",
     ),
 ]
