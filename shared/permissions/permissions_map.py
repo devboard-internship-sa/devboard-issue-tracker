@@ -16,6 +16,7 @@ class Perm:
     PROJECT_EDIT = "project:edit"
     PROJECT_DELETE = "project:delete"
     PROJECT_MANAGE_MEMBERS = "project:manage_members"
+    PROJECT_TRANSFER_OWNERSHIP = "project:transfer_ownership"
 
 
 TEAM_ROLE_PERMISSIONS = {
@@ -45,6 +46,7 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.PROJECT_EDIT,
         Perm.PROJECT_DELETE,
         Perm.PROJECT_MANAGE_MEMBERS,
+        Perm.PROJECT_TRANSFER_OWNERSHIP,
     },
     ProjectRole.PROJECT_ADMIN: {
         Perm.PROJECT_VIEW,

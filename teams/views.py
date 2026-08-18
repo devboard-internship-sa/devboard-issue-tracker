@@ -52,6 +52,7 @@ class TeamsView(AsyncAPIView):
         )
 
     @extend_schema(
+        operation_id="teams_list",
         responses={200: TeamListSerializer},
     )
     async def get(self, request, format=None):
@@ -112,7 +113,7 @@ class SingleTeamView(AsyncAPIView):
         responses={200: PasswordResetResponseSerializer},
     )
     async def delete(self, request, team_id, format=None):
-        """Delete a team"""
+        """Soft delete a team and cascade to child projects."""
         team = await TeamRepository.get_team_by_id(team_id)
         if not team:
             return Response(
@@ -123,7 +124,7 @@ class SingleTeamView(AsyncAPIView):
 
         if deleted:
             return Response(
-                {"message": "Team deleted successfully"},
+                {"message": "Team and associated projects deleted successfully"},
                 status=status.HTTP_200_OK,
             )
 
@@ -236,7 +237,7 @@ class TransferOwnershipView(AsyncAPIView):
         responses={200: PasswordResetResponseSerializer},
     )
     async def post(self, request, team_id, format=None):
-        """Transfer team owner role (Owner only)"""
+        """Transfer team owner role (Owner or app super admin)"""
         serializer = TransferOwnershipSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

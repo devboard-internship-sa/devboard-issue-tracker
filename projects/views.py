@@ -10,15 +10,19 @@ from projects.serializers import (
     ProjectCreateSerializer,
     ProjectListSerializer,
     ProjectMemberAddSerializer,
+    ProjectMemberUpdateRoleSerializer,
     ProjectShortInfoSerializer,
     ProjectUpdateSerializer,
     ProjectWithMembersSerializer,
+    TransferOwnershipSerializer,
 )
 from projects.services import ProjectService
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
+    CanDeleteProject,
     CanEditProject,
     CanManageProjectMembers,
+    CanTransferProjectOwnership,
     CanViewProject,
 )
 from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
@@ -30,6 +34,7 @@ class ProjectsView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
+        operation_id="projects_list",
         responses={200: ProjectListSerializer},
     )
     async def get(self, request, format=None):
@@ -107,6 +112,8 @@ class SingleProjectView(AsyncAPIView):
             permission_classes = [IsAuthenticated, CanEditProject]
         elif self.request.method == "GET":
             permission_classes = [IsAuthenticated, CanViewProject]
+        elif self.request.method == "DELETE":
+            permission_classes = [IsAuthenticated, CanDeleteProject]
         else:
             permission_classes = [IsAuthenticated]
 
@@ -147,8 +154,32 @@ class SingleProjectView(AsyncAPIView):
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def delete(self, request, project_id, format=None):
+        """Delete a project"""
+        project = await ProjectRepository.get_project_and_project_members(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
 
-class ProjectMembersView(AsyncAPIView):
+        deleted = await ProjectRepository.soft_delete_project(project_id=project_id)
+
+        if deleted:
+            return Response(
+                {"message": "Project deleted successfully"},
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {"message": "Could not delete the project."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+
+class MembersView(AsyncAPIView):
     def get_permissions(self):
         if self.request.method == "GET":
             permission_classes = [IsAuthenticated, CanViewProject]
@@ -191,5 +222,77 @@ class ProjectMembersView(AsyncAPIView):
 
         return Response(
             {"message": "Project member added successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ProjectMemberView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method in ["PUT", "DELETE"]:
+            permission_classes = [IsAuthenticated, CanManageProjectMembers]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def delete(self, request, project_id, user_id, format=None):
+        """Delete member from project. Owner cannot be removed from the project."""
+        await ProjectService.remove_member_from_project(
+            project_id=project_id, user_id=user_id
+        )
+
+        return Response(
+            {"message": "Project member deleted successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+    @extend_schema(
+        operation_id="projects_members_update_role",
+        request=ProjectMemberUpdateRoleSerializer,
+        responses={200: dict},
+    )
+    async def put(self, request, project_id, user_id, format=None):
+        """Update user's project role (project_admin/contributor/viewer)"""
+        serializer = ProjectMemberUpdateRoleSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await ProjectService.update_project_member_role(
+            project_id=project_id,
+            user_id=user_id,
+            role=serializer.validated_data["role"],
+        )
+
+        return Response(
+            {"message": "Project member role updated successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ProjectTransferOwnershipView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanTransferProjectOwnership]
+
+    @extend_schema(
+        operation_id="projects_transfer_ownership",
+        request=TransferOwnershipSerializer,
+        responses={200: dict},
+    )
+    async def post(self, request, project_id, format=None):
+        """Transfer project owner role, done by project owner/team owner/super admin"""
+        serializer = TransferOwnershipSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        await ProjectService.transfer_project_ownership(
+            project_id=str(project_id),
+            new_owner_id=str(serializer.validated_data["new_owner_id"]),
+            role=serializer.validated_data["role"],
+        )
+
+        return Response(
+            {"message": "Project owner role transferred successfully"},
             status=status.HTTP_200_OK,
         )
