@@ -16,6 +16,7 @@ class User(models.Model):
     phone_number = models.CharField(
         max_length=15, null=False, blank=False
     )  
+    is_validated = models.BooleanField(default=False)
     deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

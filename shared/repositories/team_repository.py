@@ -20,6 +20,7 @@ class TeamRepository:
                 memberships__user_id=user_id,
                 deleted_at__isnull=True,
                 memberships__user__deleted_at__isnull=True,
+                memberships__user__is_validated=True,
             )
             .select_related("created_by")
             .distinct()
@@ -38,7 +39,10 @@ class TeamRepository:
             .annotate(
                 member_count=Count(
                     "memberships",
-                    filter=models.Q(memberships__user__deleted_at__isnull=True),
+                    filter=models.Q(
+                        memberships__user__deleted_at__isnull=True,
+                        memberships__user__is_validated=True,
+                    ),
                     distinct=True,
                 )
             )
@@ -53,7 +57,10 @@ class TeamRepository:
         # Prefetch memberships and join their related user objects
         memberships_prefetch = Prefetch(
             "memberships",
-            queryset=TeamMembership.objects.filter(user__deleted_at__isnull=True)
+            queryset=TeamMembership.objects.filter(
+                user__deleted_at__isnull=True,
+                user__is_validated=True,
+            )
             .select_related("user")
             .order_by("joined_at"),
         )
@@ -72,6 +79,7 @@ class TeamRepository:
             user_id=user_id,
             team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
+            user__is_validated=True,
         ).afirst()
 
         return membership.role if membership else None
@@ -140,6 +148,7 @@ class TeamRepository:
             user_id=user_id,
             team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
+            user__is_validated=True,
         ).afirst()
 
         if not membership:
@@ -160,32 +169,38 @@ class TeamRepository:
                 user_id=user_id,
                 team__deleted_at__isnull=True,
                 user__deleted_at__isnull=True,
+                user__is_validated=True,
             )
             .select_related("user", "team")
             .afirst()
         )
 
     @staticmethod
-    async def get_team_owner(team_id: str) -> TeamMembership:
+    async def get_team_owner(team_id: str) -> Optional[TeamMembership]:
         """Retrieves the team owner."""
         return await TeamMembership.objects.filter(
             team_id=team_id,
             role=TeamRole.OWNER,
             team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
+            user__is_validated=True,
         ).afirst()
 
     @staticmethod
     async def delete_team_membership(team_id: str, user_id: str) -> bool:
         """Atomically deletes a user's team membership and all child project memberships."""
-        
+
         @sync_to_async
         def _delete_sync():
             with transaction.atomic():
-                deleted_count, _ = TeamMembership.objects.filter(
-                    team_id=team_id,
-                    user_id=user_id,
-                ).exclude(role=TeamRole.OWNER).delete()
+                deleted_count, _ = (
+                    TeamMembership.objects.filter(
+                        team_id=team_id,
+                        user_id=user_id,
+                    )
+                    .exclude(role=TeamRole.OWNER)
+                    .delete()
+                )
 
                 if deleted_count == 0:
                     return False
@@ -232,6 +247,7 @@ class TeamRepository:
             role=TeamRole.OWNER,
             team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
+            user__is_validated=True,
         ).acount()
 
     @staticmethod
@@ -254,6 +270,7 @@ class TeamRepository:
                 team__deleted_at__isnull=True,
                 user_id=user_id,
                 user__deleted_at__isnull=True,
+                user__is_validated=True,
             )
             .select_related("team")
             .afirst()

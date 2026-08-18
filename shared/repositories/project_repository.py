@@ -20,6 +20,7 @@ class ProjectRepository:
                 deleted_at__isnull=True,
                 team__deleted_at__isnull=True,
                 memberships__user__deleted_at__isnull=True,
+                memberships__user__is_validated=True,
             )
             .select_related("created_by", "team")
             .distinct()
@@ -69,7 +70,9 @@ class ProjectRepository:
         # Prefetch memberships and join their related user objects
         memberships_prefetch = Prefetch(
             "memberships",
-            queryset=ProjectMembership.objects.filter(user__deleted_at__isnull=True)
+            queryset=ProjectMembership.objects.filter(
+                user__deleted_at__isnull=True, user__is_validated=True
+            )
             .select_related("user")
             .order_by("assigned_at"),
         )
@@ -97,6 +100,7 @@ class ProjectRepository:
                 project__deleted_at__isnull=True,
                 project__team__deleted_at__isnull=True,
                 user__deleted_at__isnull=True,
+                user__is_validated=True,
             )
             .select_related("project", "user")
             .afirst()
@@ -162,6 +166,7 @@ class ProjectRepository:
             project__deleted_at__isnull=True,
             project__team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
+            user__is_validated=True,
         ).afirst()
 
         if not membership:
@@ -177,6 +182,7 @@ class ProjectRepository:
             project_id=project_id,
             user_id=user_id,
             project__deleted_at__isnull=True,
+            project__team__deleted_at__isnull=True,
         ).afirst()
 
         if not membership or membership.role == ProjectRole.OWNER:
@@ -195,6 +201,7 @@ class ProjectRepository:
                 project__deleted_at__isnull=True,
                 project__team__deleted_at__isnull=True,
                 user__deleted_at__isnull=True,
+                user__is_validated=True,
             )
             .select_related("user")
             .afirst()
@@ -234,5 +241,6 @@ class ProjectRepository:
             role=ProjectRole.OWNER,
             project__deleted_at__isnull=True,
             project__team__deleted_at__isnull=True,
+            user__deleted_at__isnull=True,
+            user__is_validated=True,
         ).acount()
-

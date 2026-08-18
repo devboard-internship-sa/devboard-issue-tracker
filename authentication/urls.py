@@ -7,7 +7,7 @@ from authentication.views import (
     LogoutTokenProxyView,
     RefreshTokenProxyView,
     RegisterProxyView,
-    ResendEmailValidtionProxyView,
+    ResendEmailValidationProxyView,
     ResetPasswordConfirmProxyView,
     ResetPasswordProxyView,
     ValidateEmailProxyView,
@@ -26,7 +26,7 @@ urlpatterns = [
     ),
     path(
         "email/resend-validation",
-        ResendEmailValidtionProxyView.as_view(),
+        ResendEmailValidationProxyView.as_view(),
         name="auth-email-resend-validation",
     ),
     path(

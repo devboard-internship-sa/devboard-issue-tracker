@@ -10,14 +10,16 @@ from users.models import User
 class UserRepository:
     @staticmethod
     async def get_all_active() -> QuerySet[User]:
-        """Fetch all non-soft-deleted users."""
-        return User.objects.filter(deleted_at__isnull=True)
+        """Fetch all verified, non-soft-deleted users."""
+        return User.objects.filter(is_validated=True, deleted_at__isnull=True)
 
     @staticmethod
     async def get_by_id(user_id: uuid.UUID | str) -> Optional[User]:
         """Retrieve an active user by ID."""
         try:
-            return await User.objects.aget(pk=user_id, deleted_at__isnull=True)
+            return await User.objects.aget(
+                pk=user_id, deleted_at__isnull=True, is_validated=True
+            )
         except (User.DoesNotExist, ValueError):
             return None
 
@@ -25,7 +27,9 @@ class UserRepository:
     async def get_by_email(email: str) -> Optional[User]:
         """Retrieve an active user by email."""
         try:
-            return await User.objects.aget(email=email, deleted_at__isnull=True)
+            return await User.objects.aget(
+                email=email, deleted_at__isnull=True, is_validated=True
+            )
         except (User.DoesNotExist, ValueError):
             return None
 
@@ -48,5 +52,11 @@ class UserRepository:
         if not phone_number:
             return False
         return await User.objects.filter(
-            phone_number=phone_number, deleted_at__isnull=True
+            phone_number=phone_number, deleted_at__isnull=True, is_validated=True
         ).aexists()
+
+    @staticmethod
+    async def validate_user(user_id: uuid.UUID | str) -> bool:
+        return await User.objects.filter(pk=user_id, deleted_at__isnull=True).aupdate(
+            is_validated=True
+        )
