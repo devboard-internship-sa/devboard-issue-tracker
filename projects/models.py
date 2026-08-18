@@ -38,7 +38,13 @@ class Project(models.Model):
 
     class Meta:
         db_table = "projects"
-        unique_together = ("team", "key")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "key"],
+                condition=models.Q(deleted_at__isnull=True),
+                name="unique_active_team_project_key",
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} ({self.key})"

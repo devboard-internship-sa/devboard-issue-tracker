@@ -1,12 +1,21 @@
+from projects.models import ProjectRole
 from teams.models import TeamRole
 
 
 class Perm:
+    # --- Team actions ---
     TEAM_VIEW = "team:view"
     TEAM_EDIT = "team:edit"
     TEAM_DELETE = "team:delete"
     TEAM_MANAGE_MEMBERS = "team:manage_members"
     TEAM_TRANSFER_OWNERSHIP = "team:transfer_ownership"
+    PROJECT_CREATE = "project:create"
+
+    # --- Project actions ---
+    PROJECT_VIEW = "project:view"
+    PROJECT_EDIT = "project:edit"
+    PROJECT_DELETE = "project:delete"
+    PROJECT_MANAGE_MEMBERS = "project:manage_members"
 
 
 TEAM_ROLE_PERMISSIONS = {
@@ -16,13 +25,36 @@ TEAM_ROLE_PERMISSIONS = {
         Perm.TEAM_DELETE,
         Perm.TEAM_MANAGE_MEMBERS,
         Perm.TEAM_TRANSFER_OWNERSHIP,
+        Perm.PROJECT_CREATE,
     },
     TeamRole.ADMIN: {
         Perm.TEAM_VIEW,
         Perm.TEAM_EDIT,
         Perm.TEAM_MANAGE_MEMBERS,
+        Perm.PROJECT_CREATE,
     },
     TeamRole.MEMBER: {
         Perm.TEAM_VIEW,
+    },
+}
+
+
+PROJECT_ROLE_PERMISSIONS = {
+    ProjectRole.OWNER: {
+        Perm.PROJECT_VIEW,
+        Perm.PROJECT_EDIT,
+        Perm.PROJECT_DELETE,
+        Perm.PROJECT_MANAGE_MEMBERS,
+    },
+    ProjectRole.PROJECT_ADMIN: {
+        Perm.PROJECT_VIEW,
+        Perm.PROJECT_EDIT,
+        Perm.PROJECT_MANAGE_MEMBERS,
+    },
+    ProjectRole.CONTRIBUTOR: {
+        Perm.PROJECT_VIEW,
+    },
+    ProjectRole.VIEWER: {
+        Perm.PROJECT_VIEW,
     },
 }

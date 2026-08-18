@@ -38,3 +38,7 @@ class CanManageTeamMembers(HasTeamPermission):
 
 class CanTransferTeamOwnership(HasTeamPermission):
     required_permission = Perm.TEAM_TRANSFER_OWNERSHIP
+
+
+class CanCreateProject(HasTeamPermission):
+    required_permission = Perm.PROJECT_CREATE

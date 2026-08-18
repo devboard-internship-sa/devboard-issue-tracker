@@ -216,3 +216,20 @@ class TeamRepository:
             user_id=user_id,
             role__in=[TeamRole.ADMIN, TeamRole.MEMBER],
         ).adelete()
+
+    @staticmethod
+    async def get_team_membership_by_project_id(
+        project_id: str, user_id: str
+    ) -> Optional[TeamMembership]:
+        """Gets team membership for the team that owns the project."""
+        return await (
+            TeamMembership.objects.filter(
+                team__projects__id=project_id,
+                team__projects__deleted_at__isnull=True,
+                team__deleted_at__isnull=True,
+                user_id=user_id,
+                user__deleted_at__isnull=True,
+            )
+            .select_related("team")
+            .afirst()
+        )
