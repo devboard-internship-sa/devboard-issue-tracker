@@ -224,3 +224,15 @@ class ProjectRepository:
                 ).update(role=ProjectRole.OWNER)
 
         await _transfer_sync()
+
+    @staticmethod
+    async def get_user_owned_projects_in_team_count(team_id: str, user_id: str) -> int:
+        """Counts how many active projects inside a team this user owns."""
+        return await ProjectMembership.objects.filter(
+            project__team_id=team_id,
+            user_id=user_id,
+            role=ProjectRole.OWNER,
+            project__deleted_at__isnull=True,
+            project__team__deleted_at__isnull=True,
+        ).acount()
+

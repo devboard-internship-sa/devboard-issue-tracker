@@ -113,7 +113,7 @@ class SingleTeamView(AsyncAPIView):
         responses={200: PasswordResetResponseSerializer},
     )
     async def delete(self, request, team_id, format=None):
-        """Delete a team"""
+        """Soft delete a team and cascade to child projects."""
         team = await TeamRepository.get_team_by_id(team_id)
         if not team:
             return Response(
@@ -124,7 +124,7 @@ class SingleTeamView(AsyncAPIView):
 
         if deleted:
             return Response(
-                {"message": "Team deleted successfully"},
+                {"message": "Team and associated projects deleted successfully"},
                 status=status.HTTP_200_OK,
             )
 

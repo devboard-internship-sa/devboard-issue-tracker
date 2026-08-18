@@ -1,5 +1,6 @@
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from teams.models import TeamRole
@@ -101,7 +102,7 @@ class TeamService:
 
     @staticmethod
     async def remove_member_from_team(team_id: str, user_id: str) -> None:
-        """Validates business rules and deletes a member from a team."""
+        """Validates business rules and deletes a member from a team and its projects."""
         user = await UserRepository.get_by_id(user_id)
         if not user:
             raise NotFound("User does not exist or is inactive.")
@@ -118,6 +119,22 @@ class TeamService:
 
         if membership.role == TeamRole.OWNER:
             raise ValidationError({"message": "Owner cannot be removed from the team."})
+
+        owned_projects_count = (
+            await ProjectRepository.get_user_owned_projects_in_team_count(
+                team_id=team_id, user_id=user_id
+            )
+        )
+        if owned_projects_count > 0:
+            raise ValidationError(
+                {
+                    "message": (
+                        "Cannot remove user from team. User is the owner of "
+                        f"{owned_projects_count} project(s) in this team. "
+                        "Please transfer project ownership first."
+                    )
+                }
+            )
 
         deleted = await TeamRepository.delete_team_membership(
             team_id=team_id, user_id=user_id

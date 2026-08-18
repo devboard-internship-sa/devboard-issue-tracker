@@ -5,6 +5,7 @@ from django.db import models, transaction
 from django.db.models import Count, Prefetch
 from django.utils import timezone
 
+from projects.models import Project, ProjectMembership
 from teams.models import Team, TeamMembership, TeamRole
 from users.models import User
 
@@ -94,12 +95,24 @@ class TeamRepository:
 
     @staticmethod
     async def soft_delete_team(team_id: str) -> bool:
+        """Atomically soft-deletes a team and cascades to all its active projects."""
         team = await TeamRepository.get_team_by_id(team_id)
         if not team:
             return False
 
-        team.deleted_at = timezone.now()
-        await team.asave(update_fields=["deleted_at"])
+        now = timezone.now()
+
+        @sync_to_async
+        def _cascade_soft_delete():
+            with transaction.atomic():
+                Team.objects.filter(id=team_id).update(deleted_at=now)
+
+                Project.objects.filter(
+                    team_id=team_id,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now)
+
+        await _cascade_soft_delete()
         return True
 
     @staticmethod
@@ -164,15 +177,27 @@ class TeamRepository:
 
     @staticmethod
     async def delete_team_membership(team_id: str, user_id: str) -> bool:
-        membership = await TeamMembership.objects.filter(
-            team_id=team_id, user_id=user_id, team__deleted_at__isnull=True
-        ).afirst()
+        """Atomically deletes a user's team membership and all child project memberships."""
+        
+        @sync_to_async
+        def _delete_sync():
+            with transaction.atomic():
+                deleted_count, _ = TeamMembership.objects.filter(
+                    team_id=team_id,
+                    user_id=user_id,
+                ).exclude(role=TeamRole.OWNER).delete()
 
-        if not membership or membership.role == TeamRole.OWNER:
-            return False
+                if deleted_count == 0:
+                    return False
 
-        await membership.adelete()
-        return True
+                ProjectMembership.objects.filter(
+                    project__team_id=team_id,
+                    user_id=user_id,
+                ).delete()
+
+                return True
+
+        return await _delete_sync()
 
     @staticmethod
     async def transfer_ownership(
