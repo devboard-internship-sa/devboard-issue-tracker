@@ -31,4 +31,5 @@ urlpatterns = [
     path("api/auth/", include("authentication.urls")),
     path("api/teams/", include("teams.urls")),
     path("api/projects/", include("projects.urls")),
+    path("api/labels/", include("labels.urls")),
 ]

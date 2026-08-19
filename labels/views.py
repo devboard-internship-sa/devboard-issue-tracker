@@ -1,3 +1,131 @@
-from django.shortcuts import render
+from asgiref.sync import sync_to_async
+from django.db import IntegrityError
+from drf_spectacular.utils import extend_schema
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
-# Create your views here.
+from labels.serializers import LabelCreateUpdateSerializer, LabelResponseSerializer
+from shared.async_views import AsyncAPIView
+from shared.permissions.project_permissions import (
+    CanManageProjectLabels,
+    CanViewProject,
+)
+from shared.repositories.label_repository import LabelRepository
+from shared.repositories.project_repository import ProjectRepository
+
+
+class ProjectsLabelsView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method == "POST":
+            permission_classes = [IsAuthenticated, CanManageProjectLabels]
+        elif self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewProject]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        operation_id="projects_labels_create",
+        request=LabelCreateUpdateSerializer,
+        responses={201: LabelResponseSerializer},
+    )
+    async def post(self, request, project_id, format=None):
+        """User creates a label inside a project"""
+        serializer = LabelCreateUpdateSerializer(data=request.data)
+
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        try:
+            label = await LabelRepository.create(
+                project_id=project_id, data=serializer.validated_data
+            )
+        except IntegrityError:
+            return Response(
+                {"name": "A label with this name already exists in this project."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            LabelResponseSerializer(label).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(
+        responses={200: LabelResponseSerializer(many=True)},
+    )
+    async def get(self, request, project_id, format=None):
+        """List all labels in a project."""
+        labels = await LabelRepository.get_labels_by_project_id(project_id=project_id)
+        serializer = LabelResponseSerializer(labels, many=True)
+        return Response(serializer.data)
+
+
+class LabelsView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method in ["PUT", "DELETE"]:
+            permission_classes = [IsAuthenticated, CanManageProjectLabels]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        request=LabelCreateUpdateSerializer,
+        responses={200: LabelResponseSerializer},
+    )
+    async def put(self, request, label_id, format=None):
+        """Update label name, color"""
+        label = await LabelRepository.get_by_id(label_id=label_id)
+        if not label:
+            return Response(
+                {"message": "Label not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = LabelCreateUpdateSerializer(label, data=request.data, partial=True)
+
+        if await sync_to_async(serializer.is_valid)():
+            try:
+                await sync_to_async(serializer.save)()
+            except IntegrityError:
+                return Response(
+                    {"name": "A label with this name already exists in this project."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            return Response(
+                LabelResponseSerializer(label).data, status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def delete(self, request, label_id, format=None):
+        """Delete a label"""
+        label = await LabelRepository.get_by_id(label_id=label_id)
+        if not label:
+            return Response(
+                {"message": "Label not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        deleted = await LabelRepository.delete(label_id=label_id)
+
+        if deleted:
+            return Response(
+                {"message": "Label deleted successfully"},
+                status=status.HTTP_200_OK,
+            )
+
+        return Response(
+            {"message": "Could not delete the label."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )

@@ -18,6 +18,9 @@ class Perm:
     PROJECT_MANAGE_MEMBERS = "project:manage_members"
     PROJECT_TRANSFER_OWNERSHIP = "project:transfer_ownership"
 
+    # --- Label Actions ---
+    LABEL_MANAGE = "label:manage"
+
 
 TEAM_ROLE_PERMISSIONS = {
     TeamRole.OWNER: {
@@ -47,14 +50,17 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.PROJECT_DELETE,
         Perm.PROJECT_MANAGE_MEMBERS,
         Perm.PROJECT_TRANSFER_OWNERSHIP,
+        Perm.LABEL_MANAGE,
     },
     ProjectRole.PROJECT_ADMIN: {
         Perm.PROJECT_VIEW,
         Perm.PROJECT_EDIT,
         Perm.PROJECT_MANAGE_MEMBERS,
+        Perm.LABEL_MANAGE,
     },
     ProjectRole.CONTRIBUTOR: {
         Perm.PROJECT_VIEW,
+        Perm.LABEL_MANAGE,
     },
     ProjectRole.VIEWER: {
         Perm.PROJECT_VIEW,
