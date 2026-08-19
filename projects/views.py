@@ -165,17 +165,11 @@ class SingleProjectView(AsyncAPIView):
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        deleted = await ProjectRepository.soft_delete_project(project_id=project_id)
-
-        if deleted:
-            return Response(
-                {"message": "Project deleted successfully"},
-                status=status.HTTP_200_OK,
-            )
+        await ProjectRepository.soft_delete_project(project_id=project_id)
 
         return Response(
-            {"message": "Could not delete the project."},
-            status=status.HTTP_400_BAD_REQUEST,
+            {"message": "Project deleted successfully"},
+            status=status.HTTP_200_OK,
         )
 
 

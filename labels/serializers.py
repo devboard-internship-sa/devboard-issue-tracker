@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from labels.models import Label, hex_color_validator
+from projects.serializers import ProjectShortInfoSerializer
 
 
 class LabelCreateUpdateSerializer(serializers.ModelSerializer):
@@ -17,6 +18,8 @@ class LabelCreateUpdateSerializer(serializers.ModelSerializer):
 
 
 class LabelResponseSerializer(serializers.ModelSerializer):
+    project = ProjectShortInfoSerializer(read_only=True)
+
     class Meta:
         model = Label
         fields = ["id", "project", "name", "color"]

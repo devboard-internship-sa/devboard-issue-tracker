@@ -7,7 +7,9 @@ from labels.models import Label
 class LabelRepository:
     @staticmethod
     async def get_by_id(label_id: str | uuid.UUID) -> Label | None:
-        return await Label.objects.filter(pk=label_id).afirst()
+        return (
+            await Label.objects.filter(pk=label_id).select_related("project").afirst()
+        )
 
     @staticmethod
     async def create(project_id: str | uuid.UUID, data: dict) -> Label:
@@ -28,6 +30,6 @@ class LabelRepository:
         project_id: str | uuid.UUID,
     ) -> List[Label]:
         """Retrieves all labels in a project."""
-        queryset = Label.objects.filter(project_id=project_id)
+        queryset = Label.objects.filter(project_id=project_id).select_related("project")
 
         return [label async for label in queryset]

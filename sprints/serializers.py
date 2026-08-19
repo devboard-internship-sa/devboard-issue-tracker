@@ -1,0 +1,40 @@
+from rest_framework import serializers
+
+from projects.serializers import ProjectShortInfoSerializer
+from sprints.models import Sprint
+from users.serializers import UserMinimalSerializer
+
+
+class SprintCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Sprint
+        fields = ["name", "goal", "start_date", "end_date"]
+
+    def validate(self, attrs):
+        start_date = attrs.get("start_date")
+        end_date = attrs.get("end_date")
+
+        if start_date and end_date and start_date > end_date:
+            raise serializers.ValidationError(
+                {"end_date": "End date must be after or equal to start date."}
+            )
+        return attrs
+
+
+class SprintResponseSerializer(serializers.ModelSerializer):
+    created_by = UserMinimalSerializer(read_only=True)
+    project = ProjectShortInfoSerializer(read_only=True)
+
+    class Meta:
+        model = Sprint
+        fields = [
+            "id",
+            "project",
+            "name",
+            "goal",
+            "start_date",
+            "end_date",
+            "status",
+            "created_by",
+        ]
+        read_only_fields = fields

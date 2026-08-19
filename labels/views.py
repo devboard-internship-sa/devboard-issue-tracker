@@ -55,7 +55,7 @@ class ProjectsLabelsView(AsyncAPIView):
             )
 
         return Response(
-            LabelResponseSerializer(label).data,
+            {"message": "Label created successfully", "label_id": label.id},
             status=status.HTTP_201_CREATED,
         )
 
