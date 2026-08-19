@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "sprints",
     "labels",
     "tickets",
+    "comments",
     "rest_framework",
     "drf_spectacular",
 ]
