@@ -25,6 +25,7 @@ class Project(models.Model):
     key = models.CharField(max_length=10)  # e.g. "DEV", "PROJ"
     description = models.TextField(null=True, blank=True)
 
+    ticket_counter = models.PositiveIntegerField(default=0)
     created_by = models.ForeignKey(
         User,
         on_delete=models.SET_NULL,
