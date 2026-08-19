@@ -83,3 +83,146 @@ class ProjectsSprintsView(AsyncAPIView):
 
         serializer = SprintResponseSerializer(sprints, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class SprintsView(AsyncAPIView):
+    def get_permissions(self):
+        if self.request.method in ["PUT", "DELETE"]:
+            permission_classes = [IsAuthenticated, CanManageSprint]
+        elif self.request.method == "GET":
+            permission_classes = [IsAuthenticated, CanViewProject]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
+
+    @extend_schema(
+        responses={200: SprintResponseSerializer},
+    )
+    async def get(self, request, sprint_id, format=None):
+        """Retrieve sprint details."""
+        sprint = await SprintRepository.get_by_id(sprint_id)
+        if not sprint:
+            return Response(
+                {"message": "Sprint not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = SprintResponseSerializer(sprint)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        request=SprintCreateUpdateSerializer,
+        responses={200: dict},
+    )
+    async def put(self, request, sprint_id, format=None):
+        """Update sprint metadata (name, goal, dates)"""
+        sprint = await SprintRepository.get_by_id(sprint_id)
+        if not sprint:
+            return Response(
+                {"message": "Sprint not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = SprintCreateUpdateSerializer(
+            sprint, data=request.data, partial=True
+        )
+
+        if await sync_to_async(serializer.is_valid)():
+            await sync_to_async(serializer.save)()
+            return Response(
+                {"message": "Sprint updated successfully", "sprint_id": sprint.id},
+                status=status.HTTP_200_OK,
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def delete(self, request, sprint_id, format=None):
+        """Delete a project"""
+        sprint = await SprintRepository.get_by_id(sprint_id)
+        if not sprint:
+            return Response(
+                {"message": "Sprint not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        await SprintRepository.soft_delete_sprint(sprint_id=sprint_id)
+
+        return Response(
+            {"message": "Project deleted successfully"},
+            status=status.HTTP_200_OK,
+        )
+
+
+class SprintStartView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanManageSprint]
+
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def post(self, request, sprint_id, format=None):
+        """User starts sprint (sets status to active)"""
+        sprint = await SprintRepository.get_by_id(sprint_id)
+        if not sprint:
+            return Response(
+                {"message": "Sprint not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if sprint.status != SprintStatus.PLANNED:
+            return Response(
+                {
+                    "message": f"Cannot start sprint. Current status is '{sprint.status}' (must be planned)."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            await SprintRepository.update_sprint_status(
+                sprint_id=sprint.id, status=SprintStatus.ACTIVE
+            )
+        except IntegrityError:
+            return Response(
+                {
+                    "message": "Another sprint is already active in this project. "
+                    "Complete it before starting a new one."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        return Response(
+            {"message": "Sprint started successfully", "sprint_id": sprint.id},
+            status=status.HTTP_200_OK,
+        )
+
+
+class SprintCompleteView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanManageSprint]
+
+    @extend_schema(
+        responses={200: dict},
+    )
+    async def post(self, request, sprint_id, format=None):
+        """Complete sprint and rollover unfinished tickets to the backlog."""
+        sprint = await SprintRepository.get_by_id(sprint_id)
+        if not sprint:
+            return Response(
+                {"message": "Sprint not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if sprint.status != SprintStatus.ACTIVE:
+            return Response(
+                {
+                    "message": f"Cannot complete sprint. Current status is '{sprint.status}' (must be '{SprintStatus.ACTIVE}')."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        await SprintRepository.update_sprint_status(
+            sprint_id=sprint.id, status=SprintStatus.COMPLETED
+        )
+
+        return Response(
+            {"message": "Sprint completed successfully", "sprint_id": sprint.id},
+            status=status.HTTP_200_OK,
+        )

@@ -1,3 +1,5 @@
+import uuid
+
 from asgiref.sync import async_to_sync
 from rest_framework.permissions import BasePermission
 
@@ -6,13 +8,32 @@ from shared.permissions.permissions_map import (
     Perm,
 )
 from shared.permissions.roles import get_project_role
+from shared.repositories.label_repository import LabelRepository
+from shared.repositories.sprint_repository import SprintRepository
 
 
 class HasProjectPermission(BasePermission):
     required_permission: str | None = None
 
+    async def _resolve_project_id(self, view) -> str | uuid.UUID | None:
+        """Extracts project_id from kwargs directly or resolves it via entity IDs."""
+        kwargs = getattr(view, "kwargs", {})
+
+        if "project_id" in kwargs:
+            return kwargs["project_id"]
+
+        if "sprint_id" in kwargs:
+            sprint = await SprintRepository.get_by_id(kwargs["sprint_id"])
+            return sprint.project_id if sprint else None
+
+        if "label_id" in kwargs:
+            label = await LabelRepository.get_by_id(kwargs["label_id"])
+            return label.project_id if label else None
+
+        return None
+
     def has_permission(self, request, view):
-        project_id = view.kwargs.get("project_id")
+        project_id = async_to_sync(self._resolve_project_id)(view)
         if not project_id:
             return False
 
