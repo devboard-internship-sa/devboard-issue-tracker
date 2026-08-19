@@ -8,6 +8,7 @@ from projects.views import (
     ProjectTransferOwnershipView,
     SingleProjectView,
 )
+from sprints.views import ProjectsSprintsView
 
 urlpatterns = [
     path("", ProjectsView.as_view(), name="projects"),
@@ -31,5 +32,10 @@ urlpatterns = [
         "<uuid:project_id>/labels",
         ProjectsLabelsView.as_view(),
         name="project_labels",
+    ),
+    path(
+        "<uuid:project_id>/sprints",
+        ProjectsSprintsView.as_view(),
+        name="project_sprints",
     ),
 ]

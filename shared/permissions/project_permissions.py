@@ -45,3 +45,7 @@ class CanTransferProjectOwnership(HasProjectPermission):
 
 class CanManageProjectLabels(HasProjectPermission):
     required_permission = Perm.LABEL_MANAGE
+
+
+class CanManageSprint(HasProjectPermission):
+    required_permission = Perm.SPRINT_MANAGE

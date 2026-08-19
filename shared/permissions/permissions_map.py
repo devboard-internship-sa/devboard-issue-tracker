@@ -18,6 +18,9 @@ class Perm:
     PROJECT_MANAGE_MEMBERS = "project:manage_members"
     PROJECT_TRANSFER_OWNERSHIP = "project:transfer_ownership"
 
+    # --- Work Entity Actions ---
+    SPRINT_MANAGE = "sprint:manage"
+
     # --- Label Actions ---
     LABEL_MANAGE = "label:manage"
 
@@ -50,12 +53,14 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.PROJECT_DELETE,
         Perm.PROJECT_MANAGE_MEMBERS,
         Perm.PROJECT_TRANSFER_OWNERSHIP,
+        Perm.SPRINT_MANAGE,
         Perm.LABEL_MANAGE,
     },
     ProjectRole.PROJECT_ADMIN: {
         Perm.PROJECT_VIEW,
         Perm.PROJECT_EDIT,
         Perm.PROJECT_MANAGE_MEMBERS,
+        Perm.SPRINT_MANAGE,
         Perm.LABEL_MANAGE,
     },
     ProjectRole.CONTRIBUTOR: {
