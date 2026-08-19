@@ -1,5 +1,6 @@
 from django.urls import path
 
+from labels.views import ProjectsLabelsView
 from projects.views import (
     MembersView,
     ProjectMemberView,
@@ -25,5 +26,10 @@ urlpatterns = [
         "<uuid:project_id>/transfer-ownership",
         ProjectTransferOwnershipView.as_view(),
         name="project_transfer_ownership",
+    ),
+    path(
+        "<uuid:project_id>/labels",
+        ProjectsLabelsView.as_view(),
+        name="project_labels",
     ),
 ]
