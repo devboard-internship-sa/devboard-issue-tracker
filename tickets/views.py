@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -126,7 +127,7 @@ class ProjectTicketsView(AsyncAPIView):
         except ValidationError as e:
             error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
             return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
-            
+
         return Response(
             TicketMinimalSerializer(updated_tickets, many=True).data,
             status=status.HTTP_200_OK,
@@ -172,7 +173,7 @@ class TicketsView(AsyncAPIView):
     @extend_schema(responses={200: TicketListSerializer})
     async def get(self, request, ticket_id, format=None):
         """Fetch ticket details by ID."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
             raise ValidationError({"ticket": "Ticket not found."})
 
@@ -185,7 +186,7 @@ class TicketsView(AsyncAPIView):
     )
     async def put(self, request, ticket_id, format=None):
         """Update ticket info."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not ticket:
             raise ValidationError({"ticket": "Ticket not found."})
 
@@ -207,6 +208,20 @@ class TicketsView(AsyncAPIView):
             )
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+    @extend_schema(
+        responses={204: None},
+    )
+    async def delete(self, request, ticket_id, format=None):
+        """Soft delete a ticket by ID."""
+        try:
+            await TicketService.soft_delete_ticket(ticket_id=ticket_id)
+        except NotFound as e:
+            return Response(e.detail, status=status.HTTP_404_NOT_FOUND)
+        except ValidationError as e:
+            return Response(e.detail, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class TicketsChildrenView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
@@ -214,7 +229,7 @@ class TicketsChildrenView(AsyncAPIView):
     @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
     async def get(self, request, ticket_id, format=None):
         """List all subtasks or stories under this parent/epic."""
-        parent = await TicketRepository.get_by_id(ticket_id=ticket_id)
+        parent = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not parent:
             raise ValidationError({"ticket": "Parent/epic not found."})
 

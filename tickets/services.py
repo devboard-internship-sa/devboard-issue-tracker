@@ -1,7 +1,7 @@
 import uuid
 from typing import Any, Dict, List, Optional
 
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
@@ -44,7 +44,7 @@ class TicketService:
 
         parent_id = data.get("parent_id")
         if parent_id:
-            parent = await TicketRepository.get_by_id(parent_id)
+            parent = await TicketRepository.get_by_id(parent_id, simple=True)
             if not parent or str(parent.project_id) != str(project_id):
                 raise ValidationError(
                     {"parent_id": "Parent ticket not found in this project."}
@@ -141,3 +141,14 @@ class TicketService:
             ticket_ids=ticket_ids,
             update_data=update_data,
         )
+
+    @staticmethod
+    async def soft_delete_ticket(ticket_id: str | uuid.UUID) -> None:
+        """Validates ticket existence and performs cascading soft-deletion."""
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        if not ticket:
+            raise NotFound({"ticket": "Ticket not found."})
+
+        deleted = await TicketRepository.soft_delete(ticket_id=ticket_id)
+        if not deleted:
+            raise ValidationError({"ticket": "Failed to delete the ticket."})

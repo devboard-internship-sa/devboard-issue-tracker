@@ -33,10 +33,16 @@ class TicketRepository:
         )
 
     @staticmethod
-    async def get_by_id(ticket_id: str | uuid.UUID) -> Optional[Ticket]:
-        """Retrieves a single ticket by id with all related entities loaded."""
-        tickets = TicketRepository._base_queryset()
-        return await tickets.filter(pk=ticket_id).afirst()
+    async def get_by_id(
+        ticket_id: str | uuid.UUID, simple: bool = False
+    ) -> Optional[Ticket]:
+        """Retrieves a single ticket by id."""
+        if simple:
+            queryset = Ticket.objects.filter(deleted_at__isnull=True)
+        else:
+            queryset = TicketRepository._base_queryset()
+
+        return await queryset.filter(pk=ticket_id).afirst()
 
     @staticmethod
     async def get_filtered_tickets(
@@ -137,7 +143,7 @@ class TicketRepository:
                 return ticket.id
 
         created_ticket_id = await _atomic_create()
-        return await TicketRepository.get_by_id(created_ticket_id)
+        return await TicketRepository.get_by_id(created_ticket_id, simple=False)
 
     @staticmethod
     async def bulk_update(
@@ -201,3 +207,42 @@ class TicketRepository:
         ).acount()
 
         return count == len(unique_ids)
+
+    @staticmethod
+    async def soft_delete(ticket_id: str | uuid.UUID) -> bool:
+        """
+        Atomically soft-deletes a ticket and cascades the soft-deletion
+        to all of its direct and indirect child tickets.
+        """
+
+        @sync_to_async
+        def _atomic_soft_delete() -> bool:
+            with transaction.atomic():
+                ticket = Ticket.objects.filter(
+                    pk=ticket_id, deleted_at__isnull=True
+                ).first()
+                if not ticket:
+                    return False
+
+                now = timezone.now()
+
+                direct_child_ids = list(
+                    Ticket.objects.filter(
+                        parent_id=ticket.id, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
+                )
+
+                sub_child_ids = list(
+                    Ticket.objects.filter(
+                        parent_id__in=direct_child_ids, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
+                )
+
+                all_ids_to_delete = [ticket.id] + direct_child_ids + sub_child_ids
+
+                Ticket.objects.filter(pk__in=all_ids_to_delete).update(
+                    deleted_at=now, updated_at=now
+                )
+                return True
+
+        return await _atomic_soft_delete()
