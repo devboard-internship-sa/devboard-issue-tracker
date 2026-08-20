@@ -38,3 +38,10 @@ class SprintResponseSerializer(serializers.ModelSerializer):
             "created_by",
         ]
         read_only_fields = fields
+
+
+class SprintMinimalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Sprint
+        fields = ["id", "name", "goal", "start_date", "end_date", "status"]
+        read_only_fields = fields
