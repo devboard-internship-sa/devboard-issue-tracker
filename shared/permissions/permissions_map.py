@@ -20,6 +20,7 @@ class Perm:
 
     # --- Work Entity Actions ---
     SPRINT_MANAGE = "sprint:manage"
+    TICKET_MANAGE = "ticket:manage"
 
     # --- Label Actions ---
     LABEL_MANAGE = "label:manage"
@@ -55,6 +56,7 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.PROJECT_TRANSFER_OWNERSHIP,
         Perm.SPRINT_MANAGE,
         Perm.LABEL_MANAGE,
+        Perm.TICKET_MANAGE,
     },
     ProjectRole.PROJECT_ADMIN: {
         Perm.PROJECT_VIEW,
@@ -62,10 +64,12 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.PROJECT_MANAGE_MEMBERS,
         Perm.SPRINT_MANAGE,
         Perm.LABEL_MANAGE,
+        Perm.TICKET_MANAGE,
     },
     ProjectRole.CONTRIBUTOR: {
         Perm.PROJECT_VIEW,
         Perm.LABEL_MANAGE,
+        Perm.TICKET_MANAGE
     },
     ProjectRole.VIEWER: {
         Perm.PROJECT_VIEW,

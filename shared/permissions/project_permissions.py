@@ -10,6 +10,7 @@ from shared.permissions.permissions_map import (
 from shared.permissions.roles import get_project_role
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.sprint_repository import SprintRepository
+from shared.repositories.ticket_repository import TicketRepository
 
 
 class HasProjectPermission(BasePermission):
@@ -21,6 +22,10 @@ class HasProjectPermission(BasePermission):
 
         if "project_id" in kwargs:
             return kwargs["project_id"]
+
+        if "ticket_id" in kwargs:
+            ticket = await TicketRepository.get_by_id(kwargs["ticket_id"], simple=True)
+            return ticket.project_id if ticket else None
 
         if "sprint_id" in kwargs:
             sprint = await SprintRepository.get_by_id(kwargs["sprint_id"])
@@ -70,3 +75,7 @@ class CanManageProjectLabels(HasProjectPermission):
 
 class CanManageSprint(HasProjectPermission):
     required_permission = Perm.SPRINT_MANAGE
+
+
+class CanManageProjectTickets(HasProjectPermission):
+    required_permission = Perm.TICKET_MANAGE

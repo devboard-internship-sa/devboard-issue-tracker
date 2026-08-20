@@ -8,6 +8,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from shared.async_views import AsyncAPIView
+from shared.permissions.project_permissions import (
+    CanManageProjectTickets,
+    CanViewProject,
+)
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
 from tickets.models import TicketPriority, TicketStatus, TicketType
@@ -21,7 +25,15 @@ from tickets.services import TicketService
 
 
 class ProjectTicketsView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method in ["GET"]:
+            permission_classes = [IsAuthenticated, CanViewProject]
+        elif self.request.method in ["POST", "PUT"]:
+            permission_classes = [IsAuthenticated, CanManageProjectTickets]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(
         request=TicketCreateUpdateSerializer, responses={201: TicketMinimalSerializer}
@@ -135,14 +147,17 @@ class ProjectTicketsView(AsyncAPIView):
 
 
 class ProjectTicketsBacklogView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanViewProject]
 
     @extend_schema(responses={200: TicketListSerializer(many=True)})
     async def get(self, request, project_id, format=None):
         """List unassigned backlog tickets."""
         project = await ProjectRepository.get_project_by_id(project_id=project_id)
         if not project:
-            raise ValidationError({"project": "Project not found."})
+            return Response(
+                "Project not found.",
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         tickets = await TicketRepository.get_backlog_tickets(project_id=project_id)
         serializer = TicketListSerializer(tickets, many=True)
@@ -150,14 +165,17 @@ class ProjectTicketsBacklogView(AsyncAPIView):
 
 
 class ProjectTicketsBoardView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanViewProject]
 
     @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
     async def get(self, request, project_id, format=None):
         """List board view for the active sprint."""
         project = await ProjectRepository.get_project_by_id(project_id=project_id)
         if not project:
-            raise ValidationError({"project": "Project not found."})
+            return Response(
+                "Project not found.",
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         tickets = await TicketRepository.get_active_sprint_tickets(
             project_id=project_id
@@ -168,14 +186,22 @@ class ProjectTicketsBoardView(AsyncAPIView):
 
 
 class TicketsView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method in ["GET"]:
+            permission_classes = [IsAuthenticated, CanViewProject]
+        elif self.request.method in ["PUT", "DELETE"]:
+            permission_classes = [IsAuthenticated, CanManageProjectTickets]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(responses={200: TicketListSerializer})
     async def get(self, request, ticket_id, format=None):
         """Fetch ticket details by ID."""
         ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
-            raise ValidationError({"ticket": "Ticket not found."})
+            return Response("Ticket not found.", status=status.HTTP_404_NOT_FOUND)
 
         serializer = TicketListSerializer(ticket)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -186,9 +212,9 @@ class TicketsView(AsyncAPIView):
     )
     async def put(self, request, ticket_id, format=None):
         """Update ticket info."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
-            raise ValidationError({"ticket": "Ticket not found."})
+            return Response("Ticket not found.", status=status.HTTP_404_NOT_FOUND)
 
         serializer = TicketCreateUpdateSerializer(
             ticket, data=request.data, partial=True
@@ -224,14 +250,17 @@ class TicketsView(AsyncAPIView):
 
 
 class TicketsChildrenView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, CanViewProject]
 
     @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
     async def get(self, request, ticket_id, format=None):
         """List all subtasks or stories under this parent/epic."""
         parent = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not parent:
-            raise ValidationError({"ticket": "Parent/epic not found."})
+            return Response(
+                "Parent/epic not found.",
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         if parent.type == TicketType.SUBTASK:
             return Response([], status=status.HTTP_200_OK)
