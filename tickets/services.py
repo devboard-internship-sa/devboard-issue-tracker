@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from rest_framework.exceptions import NotFound, ValidationError
 
