@@ -148,13 +148,12 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "User & Issue Management Services",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    "SECURITY": [
-        {
-            "jwtAuth": []
-        }
-    ],
+    "SECURITY": [{"jwtAuth": []}],
     "SWAGGER_UI_SETTINGS": {
         "deepLinking": True,
         "persistAuthorization": True,
+        "operationsSorter": "alpha",
+        "tagsSorter": "alpha",
     },
+    "SORT_OPERATION_PARAMETERS": False,
 }

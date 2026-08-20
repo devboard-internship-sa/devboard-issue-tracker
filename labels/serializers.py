@@ -24,3 +24,9 @@ class LabelResponseSerializer(serializers.ModelSerializer):
         model = Label
         fields = ["id", "project", "name", "color"]
         read_only_fields = fields
+
+class LabelMinimalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Label
+        fields = ["id", "name", "color"]
+        read_only_fields = fields

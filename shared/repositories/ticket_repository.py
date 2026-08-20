@@ -1,0 +1,248 @@
+import uuid
+from typing import Any, Dict, List, Optional
+
+from asgiref.sync import sync_to_async
+from django.db import transaction
+from django.db.models import Prefetch, QuerySet
+from django.utils import timezone
+
+from labels.models import Label
+from projects.models import Project
+from sprints.models import SprintStatus
+from tickets.models import Ticket, TicketPriority, TicketStatus, TicketType
+from users.models import User
+
+
+class TicketRepository:
+    @staticmethod
+    def _base_queryset() -> QuerySet[Ticket]:
+        """Base queryset that prefetches relations"""
+        active_labels_prefetch = Prefetch(
+            "labels",
+            queryset=Label.objects.filter().order_by("name"),
+        )
+        return (
+            Ticket.objects.filter(deleted_at__isnull=True)
+            .select_related(
+                "project",
+                "sprint",
+                "assignee",
+                "created_by",
+            )
+            .prefetch_related(active_labels_prefetch)
+        )
+
+    @staticmethod
+    async def get_by_id(
+        ticket_id: str | uuid.UUID, simple: bool = False
+    ) -> Optional[Ticket]:
+        """Retrieves a single ticket by id."""
+        if simple:
+            queryset = Ticket.objects.filter(deleted_at__isnull=True)
+        else:
+            queryset = TicketRepository._base_queryset()
+
+        return await queryset.filter(pk=ticket_id).afirst()
+
+    @staticmethod
+    async def get_filtered_tickets(
+        project_id: str | uuid.UUID,
+        type: Optional[TicketType] = None,
+        status: Optional[TicketStatus] = None,
+        assignee_id: Optional[str | uuid.UUID] = None,
+        priority: Optional[TicketPriority] = None,
+        parent_id: Optional[str | uuid.UUID] = None,
+        sprint_id: Optional[str | uuid.UUID] = None,
+    ) -> List[Ticket]:
+        """Retrieves tickets in a project matching any combination of filters."""
+        queryset = TicketRepository._base_queryset().filter(project_id=project_id)
+
+        if type:
+            queryset = queryset.filter(type=type)
+        if status:
+            queryset = queryset.filter(status=status)
+        if assignee_id:
+            queryset = queryset.filter(assignee_id=assignee_id)
+        if priority:
+            queryset = queryset.filter(priority=priority)
+        if parent_id:
+            queryset = queryset.filter(parent_id=parent_id)
+        if sprint_id:
+            queryset = queryset.filter(sprint_id=sprint_id)
+
+        return [ticket async for ticket in queryset]
+
+    @staticmethod
+    async def get_backlog_tickets(project_id: str | uuid.UUID) -> List[Ticket]:
+        """Retrieves unassigned backlog tickets."""
+        queryset = TicketRepository._base_queryset().filter(
+            project_id=project_id, sprint__isnull=True
+        )
+
+        return [ticket async for ticket in queryset]
+
+    @staticmethod
+    async def get_active_sprint_tickets(project_id: str | uuid.UUID) -> List[Ticket]:
+        """Retrieves tickets assigned to the project's current active sprint."""
+        queryset = TicketRepository._base_queryset().filter(
+            project_id=project_id,
+            sprint__status=SprintStatus.ACTIVE,
+            sprint__deleted_at__isnull=True,
+        )
+
+        return [ticket async for ticket in queryset]
+
+    @staticmethod
+    async def create(
+        project_id: str | uuid.UUID, data: Dict[str, Any], created_by_user: User
+    ) -> Ticket:
+        """
+        Atomically locks the Project, increments project.ticket_counter,
+        creates the ticket instance, attach labels, and returns
+        the ticket with all preloaded relations.
+        """
+        label_ids = data.pop("label_ids", [])
+        assignee_id = data.pop("assignee_id", None)
+        sprint_id = data.pop("sprint_id", None)
+        parent_id = data.pop("parent_id", None)
+
+        @sync_to_async
+        def _atomic_create() -> uuid.UUID:
+            with transaction.atomic():
+                # Lock project row to prevent race conditions on ticket_counter
+                project = (
+                    Project.objects.select_for_update()
+                    .filter(pk=project_id, deleted_at__isnull=True)
+                    .first()
+                )
+                if not project:
+                    raise ValueError("Project not found.")
+
+                project.ticket_counter += 1
+                project.save(update_fields=["ticket_counter"])
+
+                ticket = Ticket(
+                    project=project,
+                    number=project.ticket_counter,
+                    created_by=created_by_user,
+                    assignee_id=assignee_id,
+                    sprint_id=sprint_id,
+                    parent_id=parent_id,
+                    **data,
+                )
+
+                if ticket.status == TicketStatus.DONE:
+                    ticket.closed_at = timezone.now()
+
+                ticket.clean()
+                ticket.save()
+
+                if label_ids:
+                    ticket.labels.set(label_ids)
+
+                return ticket.id
+
+        created_ticket_id = await _atomic_create()
+        return await TicketRepository.get_by_id(created_ticket_id, simple=False)
+
+    @staticmethod
+    async def bulk_update(
+        project_id: str | uuid.UUID,
+        ticket_ids: List[str | uuid.UUID],
+        update_data: Dict[str, Any],
+    ) -> List[Ticket]:
+        """Atomically updates multiple tickets and cascades
+        sprint moves to child subtasks."""
+
+        @sync_to_async
+        def _atomic_bulk_update() -> None:
+            with transaction.atomic():
+                payload = update_data.copy()
+
+                if "status" in payload:
+                    if payload["status"] == TicketStatus.DONE:
+                        payload["closed_at"] = timezone.now()
+                    else:
+                        payload["closed_at"] = None
+
+                payload["updated_at"] = timezone.now()
+
+                Ticket.objects.filter(
+                    pk__in=ticket_ids,
+                    project_id=project_id,
+                    deleted_at__isnull=True,
+                ).update(**payload)
+
+                if "sprint_id" in payload:
+                    Ticket.objects.filter(
+                        parent_id__in=ticket_ids,
+                        project_id=project_id,
+                        deleted_at__isnull=True,
+                    ).update(
+                        sprint_id=payload["sprint_id"],
+                        updated_at=timezone.now(),
+                    )
+
+        await _atomic_bulk_update()
+
+        updated_queryset = TicketRepository._base_queryset().filter(
+            pk__in=ticket_ids,
+            project_id=project_id,
+        )
+        return [ticket async for ticket in updated_queryset]
+
+    @staticmethod
+    async def validate_tickets_exist(
+        project_id: str | uuid.UUID, ticket_ids: list[str | uuid.UUID]
+    ) -> bool:
+        """Returns True if ALL provided tickets IDs exist in the project."""
+        if not ticket_ids:
+            return True
+
+        unique_ids = set(ticket_ids)
+        count = await Ticket.objects.filter(
+            pk__in=unique_ids,
+            project_id=project_id,
+            deleted_at__isnull=True,
+        ).acount()
+
+        return count == len(unique_ids)
+
+    @staticmethod
+    async def soft_delete(ticket_id: str | uuid.UUID) -> bool:
+        """
+        Atomically soft-deletes a ticket and cascades the soft-deletion
+        to all of its direct and indirect child tickets.
+        """
+
+        @sync_to_async
+        def _atomic_soft_delete() -> bool:
+            with transaction.atomic():
+                ticket = Ticket.objects.filter(
+                    pk=ticket_id, deleted_at__isnull=True
+                ).first()
+                if not ticket:
+                    return False
+
+                now = timezone.now()
+
+                direct_child_ids = list(
+                    Ticket.objects.filter(
+                        parent_id=ticket.id, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
+                )
+
+                sub_child_ids = list(
+                    Ticket.objects.filter(
+                        parent_id__in=direct_child_ids, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
+                )
+
+                all_ids_to_delete = [ticket.id] + direct_child_ids + sub_child_ids
+
+                Ticket.objects.filter(pk__in=all_ids_to_delete).update(
+                    deleted_at=now, updated_at=now
+                )
+                return True
+
+        return await _atomic_soft_delete()

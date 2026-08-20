@@ -9,6 +9,11 @@ from projects.views import (
     SingleProjectView,
 )
 from sprints.views import ProjectsSprintsView
+from tickets.views import (
+    ProjectTicketsBacklogView,
+    ProjectTicketsBoardView,
+    ProjectTicketsView,
+)
 
 urlpatterns = [
     path("", ProjectsView.as_view(), name="projects"),
@@ -37,5 +42,20 @@ urlpatterns = [
         "<uuid:project_id>/sprints",
         ProjectsSprintsView.as_view(),
         name="project_sprints",
+    ),
+    path(
+        "<uuid:project_id>/tickets",
+        ProjectTicketsView.as_view(),
+        name="project_tickets",
+    ),
+    path(
+        "<uuid:project_id>/backlog",
+        ProjectTicketsBacklogView.as_view(),
+        name="project_tickets_backlog",
+    ),
+    path(
+        "<uuid:project_id>/board",
+        ProjectTicketsBoardView.as_view(),
+        name="project_tickets_board",
     ),
 ]
