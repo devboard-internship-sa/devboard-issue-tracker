@@ -58,15 +58,14 @@ class TicketService:
                     {"label_ids": "One or more labels do not exist in this project."}
                 )
 
-    @classmethod
+    @staticmethod
     async def create_ticket(
-        cls,
         project_id: str | uuid.UUID,
         data: Dict[str, Any],
         user: User,
     ) -> Ticket:
         """Validates the existence and project associations and creates the ticket"""
-        await cls.validate_ticket_relations(project_id=project_id, data=data)
+        await TicketService.validate_ticket_relations(project_id=project_id, data=data)
 
         return await TicketRepository.create(
             project_id=project_id,
@@ -74,12 +73,12 @@ class TicketService:
             created_by_user=user,
         )
 
-    @classmethod
+    @staticmethod
     async def list_filtered_tickets(
-        cls, project_id: str | None, data: Dict[str, Any]
+        project_id: str | None, data: Dict[str, Any]
     ) -> List[Ticket]:
         """Retrieves tickets in a project matching any combination of filters."""
-        await cls.validate_ticket_relations(project_id=project_id, data=data)
+        await TicketService.validate_ticket_relations(project_id=project_id, data=data)
 
         status = data.get("status", None)
         type = data.get("type", None)
@@ -112,4 +111,33 @@ class TicketService:
             assignee_id=data.get("assignee_id", None),
             parent_id=data.get("parent_id", None),
             sprint_id=data.get("sprint_id", None),
+        )
+
+    @staticmethod
+    async def bulk_update_tickets(
+        project_id: str | uuid.UUID, data: Dict[str, Any]
+    ) -> List[Ticket]:
+        """Validates existence and project associations, then bulk updates tickets."""
+        update_data = data.copy()
+        ticket_ids = update_data.pop("ticket_ids", [])
+
+        if not ticket_ids:
+            raise ValidationError(
+                {"ticket_ids": "At least one ticket ID must be provided."}
+            )
+
+        valid = await TicketRepository.validate_tickets_exist(project_id, ticket_ids)
+        if not valid:
+            raise ValidationError(
+                {"ticket_ids": "One or more tickets do not exist in this project."}
+            )
+
+        await TicketService.validate_ticket_relations(
+            project_id=project_id, data=update_data
+        )
+
+        return await TicketRepository.bulk_update(
+            project_id=project_id,
+            ticket_ids=ticket_ids,
+            update_data=update_data,
         )

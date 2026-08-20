@@ -11,8 +11,8 @@ from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
 from tickets.models import TicketPriority, TicketStatus, TicketType
 from tickets.serializers import (
+    TicketBulkUpdateSerializer,
     TicketCreateUpdateSerializer,
-    TicketDetailSerializer,
     TicketListSerializer,
     TicketMinimalSerializer,
 )
@@ -108,6 +108,30 @@ class ProjectTicketsView(AsyncAPIView):
         serializer = TicketListSerializer(tickets, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
 
+    @extend_schema(
+        request=TicketBulkUpdateSerializer,
+        responses={200: TicketMinimalSerializer(many=True)},
+    )
+    async def put(self, request, project_id, format=None):
+        """Bulk update sprint, status, or assignee."""
+        serializer = TicketBulkUpdateSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            updated_tickets = await TicketService.bulk_update_tickets(
+                project_id=project_id,
+                data=serializer.validated_data,
+            )
+        except ValidationError as e:
+            error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
+            return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
+            
+        return Response(
+            TicketMinimalSerializer(updated_tickets, many=True).data,
+            status=status.HTTP_200_OK,
+        )
+
 
 class ProjectTicketsBacklogView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
@@ -136,6 +160,70 @@ class ProjectTicketsBoardView(AsyncAPIView):
 
         tickets = await TicketRepository.get_active_sprint_tickets(
             project_id=project_id
+        )
+
+        serializer = TicketMinimalSerializer(tickets, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class TicketsView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: TicketListSerializer})
+    async def get(self, request, ticket_id, format=None):
+        """Fetch ticket details by ID."""
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id)
+        if not ticket:
+            raise ValidationError({"ticket": "Ticket not found."})
+
+        serializer = TicketListSerializer(ticket)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        request=TicketCreateUpdateSerializer,
+        responses={200: TicketMinimalSerializer},
+    )
+    async def put(self, request, ticket_id, format=None):
+        """Update ticket info."""
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id)
+        if not ticket:
+            raise ValidationError({"ticket": "Ticket not found."})
+
+        serializer = TicketCreateUpdateSerializer(
+            ticket, data=request.data, partial=True
+        )
+
+        if await sync_to_async(serializer.is_valid)():
+            try:
+                await sync_to_async(serializer.save)()
+            except ValidationError as e:
+                error_data = (
+                    e.message_dict if hasattr(e, "message_dict") else e.messages
+                )
+                return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
+
+            return Response(
+                TicketMinimalSerializer(ticket).data, status=status.HTTP_200_OK
+            )
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class TicketsChildrenView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
+    async def get(self, request, ticket_id, format=None):
+        """List all subtasks or stories under this parent/epic."""
+        parent = await TicketRepository.get_by_id(ticket_id=ticket_id)
+        if not parent:
+            raise ValidationError({"ticket": "Parent/epic not found."})
+
+        if parent.type == TicketType.SUBTASK:
+            return Response([], status=status.HTTP_200_OK)
+
+        tickets = await TicketRepository.get_filtered_tickets(
+            project_id=parent.project_id,
+            parent_id=ticket_id,
         )
 
         serializer = TicketMinimalSerializer(tickets, many=True)

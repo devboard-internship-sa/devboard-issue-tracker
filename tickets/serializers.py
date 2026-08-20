@@ -107,29 +107,20 @@ class TicketListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class TicketDetailSerializer(TicketListSerializer):
-    """Used for getting a ticket with parent & children."""
-
-    parent = TicketMinimalSerializer(read_only=True)
-    children = TicketMinimalSerializer(many=True, read_only=True)
-
-    class Meta(TicketListSerializer.Meta):
-        fields = TicketListSerializer.Meta.fields + ["children"]
-
-
 class TicketBulkUpdateSerializer(serializers.ModelSerializer):
-    ticket_ids = serializers.ListField(
-        child=serializers.UUIDField(),
-        allow_empty=False,
-        help_text="List of Ticket UUIDs to update",
-    )
+    ticket_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
 
     class Meta:
         model = Ticket
         fields = [
             "ticket_ids",
             "status",
-            "priority",
             "sprint",
             "assignee",
         ]
+
+        extra_kwargs = {
+            "status": {"required": False, "allow_null": True},
+            "sprint": {"required": False, "allow_null": True},
+            "assignee": {"required": False, "allow_null": True},
+        }

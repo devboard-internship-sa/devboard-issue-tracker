@@ -138,3 +138,66 @@ class TicketRepository:
 
         created_ticket_id = await _atomic_create()
         return await TicketRepository.get_by_id(created_ticket_id)
+
+    @staticmethod
+    async def bulk_update(
+        project_id: str | uuid.UUID,
+        ticket_ids: List[str | uuid.UUID],
+        update_data: Dict[str, Any],
+    ) -> List[Ticket]:
+        """Atomically updates multiple tickets and cascades
+        sprint moves to child subtasks."""
+
+        @sync_to_async
+        def _atomic_bulk_update() -> None:
+            with transaction.atomic():
+                payload = update_data.copy()
+
+                if "status" in payload:
+                    if payload["status"] == TicketStatus.DONE:
+                        payload["closed_at"] = timezone.now()
+                    else:
+                        payload["closed_at"] = None
+
+                payload["updated_at"] = timezone.now()
+
+                Ticket.objects.filter(
+                    pk__in=ticket_ids,
+                    project_id=project_id,
+                    deleted_at__isnull=True,
+                ).update(**payload)
+
+                if "sprint_id" in payload:
+                    Ticket.objects.filter(
+                        parent_id__in=ticket_ids,
+                        project_id=project_id,
+                        deleted_at__isnull=True,
+                    ).update(
+                        sprint_id=payload["sprint_id"],
+                        updated_at=timezone.now(),
+                    )
+
+        await _atomic_bulk_update()
+
+        updated_queryset = TicketRepository._base_queryset().filter(
+            pk__in=ticket_ids,
+            project_id=project_id,
+        )
+        return [ticket async for ticket in updated_queryset]
+
+    @staticmethod
+    async def validate_tickets_exist(
+        project_id: str | uuid.UUID, ticket_ids: list[str | uuid.UUID]
+    ) -> bool:
+        """Returns True if ALL provided tickets IDs exist in the project."""
+        if not ticket_ids:
+            return True
+
+        unique_ids = set(ticket_ids)
+        count = await Ticket.objects.filter(
+            pk__in=unique_ids,
+            project_id=project_id,
+            deleted_at__isnull=True,
+        ).acount()
+
+        return count == len(unique_ids)
