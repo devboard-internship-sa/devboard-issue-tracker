@@ -1,15 +1,19 @@
 from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from shared.async_views import AsyncAPIView
+from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
+from tickets.models import TicketPriority, TicketStatus, TicketType
 from tickets.serializers import (
     TicketCreateUpdateSerializer,
     TicketDetailSerializer,
+    TicketListSerializer,
     TicketMinimalSerializer,
 )
 from tickets.services import TicketService
@@ -43,3 +47,96 @@ class ProjectTicketsView(AsyncAPIView):
         return Response(
             TicketMinimalSerializer(ticket).data, status=status.HTTP_201_CREATED
         )
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name="type",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                enum=TicketType.values,
+            ),
+            OpenApiParameter(
+                name="status",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                enum=TicketStatus.values,
+            ),
+            OpenApiParameter(
+                name="priority",
+                type=OpenApiTypes.STR,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                enum=TicketPriority.values,
+            ),
+            OpenApiParameter(
+                name="assignee_id",
+                type=OpenApiTypes.UUID,
+                location=OpenApiParameter.QUERY,
+                required=False,
+            ),
+            OpenApiParameter(
+                name="sprint_id",
+                type=OpenApiTypes.UUID,
+                location=OpenApiParameter.QUERY,
+                required=False,
+            ),
+            OpenApiParameter(
+                name="parent_id",
+                type=OpenApiTypes.UUID,
+                location=OpenApiParameter.QUERY,
+                required=False,
+            ),
+        ],
+        responses={200: TicketListSerializer(many=True)},
+    )
+    async def get(self, request, project_id, format=None):
+        """List all tickets in a project, optionally filtered by type,
+        status, priority, assignee, parent, or sprint."""
+
+        data = request.query_params.dict()
+        try:
+            tickets = await TicketService.list_filtered_tickets(
+                project_id=project_id, data=data
+            )
+        except ValidationError as e:
+            error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
+            return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer = TicketListSerializer(tickets, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ProjectTicketsBacklogView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: TicketListSerializer(many=True)})
+    async def get(self, request, project_id, format=None):
+        """List unassigned backlog tickets."""
+        project = await ProjectRepository.get_project_by_id(project_id=project_id)
+        if not project:
+            raise ValidationError({"project": "Project not found."})
+
+        tickets = await TicketRepository.get_backlog_tickets(project_id=project_id)
+        serializer = TicketListSerializer(tickets, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ProjectTicketsBoardView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
+    async def get(self, request, project_id, format=None):
+        """List board view for the active sprint."""
+        project = await ProjectRepository.get_project_by_id(project_id=project_id)
+        if not project:
+            raise ValidationError({"project": "Project not found."})
+
+        tickets = await TicketRepository.get_active_sprint_tickets(
+            project_id=project_id
+        )
+
+        serializer = TicketMinimalSerializer(tickets, many=True)
+        return Response(serializer.data, status=status.HTTP_200_OK)

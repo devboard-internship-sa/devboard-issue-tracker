@@ -117,12 +117,6 @@ class TicketDetailSerializer(TicketListSerializer):
         fields = TicketListSerializer.Meta.fields + ["children"]
 
 
-class BoardViewSerializer(serializers.Serializer):
-    to_do = TicketMinimalSerializer(many=True)
-    in_progress = TicketMinimalSerializer(many=True)
-    done = TicketMinimalSerializer(many=True)
-
-
 class TicketBulkUpdateSerializer(serializers.ModelSerializer):
     ticket_ids = serializers.ListField(
         child=serializers.UUIDField(),

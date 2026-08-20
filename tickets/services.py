@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 
 from rest_framework.exceptions import ValidationError
 
@@ -7,7 +7,7 @@ from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
 from shared.repositories.ticket_repository import TicketRepository
-from tickets.models import Ticket
+from tickets.models import Ticket, TicketPriority, TicketStatus, TicketType
 from users.models import User
 
 
@@ -72,4 +72,44 @@ class TicketService:
             project_id=project_id,
             data=data,
             created_by_user=user,
+        )
+
+    @classmethod
+    async def list_filtered_tickets(
+        cls, project_id: str | None, data: Dict[str, Any]
+    ) -> List[Ticket]:
+        """Retrieves tickets in a project matching any combination of filters."""
+        await cls.validate_ticket_relations(project_id=project_id, data=data)
+
+        status = data.get("status", None)
+        type = data.get("type", None)
+        priority = data.get("priority", None)
+
+        if status and status not in TicketStatus.values:
+            raise ValidationError(
+                {
+                    "status": f"Invalid status '{status}'. Allowed choices: {TicketStatus.values}"
+                }
+            )
+
+        if type and type not in TicketType.values:
+            raise ValidationError(
+                {"type": f"Invalid type '{type}'. Allowed choices: {TicketType.values}"}
+            )
+
+        if priority and priority not in TicketPriority.values:
+            raise ValidationError(
+                {
+                    "priority": f"Invalid priority '{priority}'. Allowed choices: {TicketPriority.values}"
+                }
+            )
+
+        return await TicketRepository.get_filtered_tickets(
+            project_id=project_id,
+            type=type,
+            status=status,
+            priority=priority,
+            assignee_id=data.get("assignee_id", None),
+            parent_id=data.get("parent_id", None),
+            sprint_id=data.get("sprint_id", None),
         )
