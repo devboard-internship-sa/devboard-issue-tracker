@@ -33,3 +33,18 @@ class LabelRepository:
         queryset = Label.objects.filter(project_id=project_id).select_related("project")
 
         return [label async for label in queryset]
+
+    @staticmethod
+    async def validate_labels_exist(
+        project_id: str | uuid.UUID, label_ids: list[str | uuid.UUID]
+    ) -> bool:
+        """Returns True if ALL provided label IDs exist in the project."""
+        if not label_ids:
+            return True
+
+        unique_ids = set(label_ids)
+        count = await Label.objects.filter(
+            pk__in=unique_ids, project_id=project_id
+        ).acount()
+
+        return count == len(unique_ids)
