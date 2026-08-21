@@ -10,7 +10,7 @@ class ProjectRole(models.TextChoices):
     OWNER = "owner", "Owner"
     PROJECT_ADMIN = "project_admin", "Project Admin"
     CONTRIBUTOR = "contributor", "Contributor"
-    VIEWER = "viewer", "Viewer "
+    VIEWER = "viewer", "Viewer"
 
 
 class Project(models.Model):
