@@ -260,14 +260,34 @@ class ProjectRepository:
         await _transfer_sync()
 
     @staticmethod
-    async def get_user_owned_projects_in_team_count(team_id: str, user_id: str) -> int:
-        """Counts how many active projects inside a team this user owns."""
-        return await ProjectMembership.objects.filter(
-            project__team_id=team_id,
+    async def get_user_owned_projects_count(
+        user_id: str | uuid.UUID, team_id: Optional[str | uuid.UUID] = None
+    ) -> int:
+        """
+        Counts active projects this user owns.
+        If team_id is provided, filters by that team; otherwise counts across all active teams.
+        """
+        queryset = ProjectMembership.objects.filter(
             user_id=user_id,
             role=ProjectRole.OWNER,
             project__deleted_at__isnull=True,
             project__team__deleted_at__isnull=True,
             user__deleted_at__isnull=True,
             user__is_validated=True,
-        ).acount()
+        )
+
+        if team_id:
+            queryset = queryset.filter(project__team_id=team_id)
+
+        return await queryset.acount()
+
+    @staticmethod
+    async def cleanup_user_memberships(user_id: str) -> None:
+        """Removes regular project memberships (ADMIN/MEMBER/CONTRIBUTOR/VIEWER) when user is soft-deleted."""
+        await (
+            ProjectMembership.objects.filter(
+                user_id=user_id,
+            )
+            .exclude(role=ProjectRole.OWNER)
+            .adelete()
+        )

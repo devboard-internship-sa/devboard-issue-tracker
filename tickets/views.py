@@ -214,29 +214,23 @@ class TicketsView(AsyncAPIView):
     )
     async def put(self, request, ticket_id, format=None):
         """Update ticket info."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
-        if not ticket:
-            return Response(
-                {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
+        serializer = TicketCreateUpdateSerializer(data=request.data, partial=True)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            ticket = await TicketService.update_ticket(
+                ticket_id=ticket_id,
+                data=serializer.validated_data,
             )
+        except ValidationError as e:
+            error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
+            return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer = TicketCreateUpdateSerializer(
-            ticket, data=request.data, partial=True
-        )
+        except ValueError as e:
+            return Response({"message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-        if await sync_to_async(serializer.is_valid)():
-            try:
-                await sync_to_async(serializer.save)()
-            except ValidationError as e:
-                error_data = (
-                    e.message_dict if hasattr(e, "message_dict") else e.messages
-                )
-                return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
-
-            return Response(
-                TicketMinimalSerializer(ticket).data, status=status.HTTP_200_OK
-            )
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(TicketMinimalSerializer(ticket).data, status=status.HTTP_200_OK)
 
     @extend_schema(
         responses={204: None},

@@ -38,9 +38,7 @@ class TicketService:
         if sprint_id:
             sprint = await SprintRepository.get_by_id(sprint_id)
             if not sprint or str(sprint.project_id) != str(project_id):
-                raise ValidationError(
-                    {"message": "Sprint not found in this project."}
-                )
+                raise ValidationError({"message": "Sprint not found in this project."})
 
         parent_id = data.get("parent_id")
         if parent_id:
@@ -152,3 +150,21 @@ class TicketService:
         deleted = await TicketRepository.soft_delete(ticket_id=ticket_id)
         if not deleted:
             raise ValidationError({"message": "Failed to delete the ticket."})
+
+    @staticmethod
+    async def update_ticket(
+        ticket_id: str | uuid.UUID,
+        data: Dict[str, Any],
+    ) -> Ticket:
+        """Validates ticket relationships and updates single ticket."""
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        if not ticket:
+            raise ValidationError({"message": "Ticket not found."})
+
+        await TicketService.validate_ticket_relations(
+            project_id=ticket.project_id, data=data
+        )
+
+        return await TicketRepository.update_ticket(
+            ticket_id=ticket_id, update_data=data
+        )

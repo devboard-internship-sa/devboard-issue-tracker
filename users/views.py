@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from authentication.serializers import MessageResponseSerializer
 from devboard_issue_tracker.config import settings
 from shared.async_views import AsyncAPIView
+from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
@@ -74,9 +75,12 @@ class UserListView(AsyncAPIView):
                 local_user_data.pop("global_role", None)
                 local_user_data["id"] = user_id
 
-                _, response = await create_local_user_with_rollback(
+                success, response = await create_local_user_with_rollback(
                     user_id=user_id, local_user_data=local_user_data
                 )
+                if success:
+                    await UserRepository.validate_user(user_id=user_id)
+
                 return response
 
         return Response(data, status=status_code)
@@ -132,7 +136,7 @@ class UserView(AsyncAPIView):
         """
         Deletes a user and revokes all active sessions. Target user deleting their
         own account and Super Admin deleting any user.
-        Blocks deletion if the user is the owner of any active team.
+        Blocks deletion if the user is the owner of any active team or project.
         """
         user = await UserRepository.get_by_id(user_id)
         if not user:
@@ -161,6 +165,20 @@ class UserView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        owned_projects_count = await ProjectRepository.get_user_owned_projects_count(
+            user_id=str(user_id)
+        )
+        if owned_projects_count > 0:
+            return Response(
+                {
+                    "message": (
+                        f"Cannot delete account. User is the owner of {owned_projects_count} project(s). "
+                        "Please transfer ownership or delete the project(s) first."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
@@ -176,6 +194,7 @@ class UserView(AsyncAPIView):
 
         if status_code == status.HTTP_200_OK:
             await TeamRepository.cleanup_user_memberships(str(user_id))
+            await ProjectRepository.cleanup_user_memberships(str(user_id))
 
             await UserRepository.soft_delete(user)
             return Response(

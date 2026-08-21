@@ -2,6 +2,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from asgiref.sync import sync_to_async
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
@@ -116,7 +117,7 @@ class TicketRepository:
                     .first()
                 )
                 if not project:
-                    raise ValueError("Project not found.")
+                    raise ValidationError({"message": "Project not found."})
 
                 project.ticket_counter += 1
                 project.save(update_fields=["ticket_counter"])
@@ -144,6 +145,46 @@ class TicketRepository:
 
         created_ticket_id = await _atomic_create()
         return await TicketRepository.get_by_id(created_ticket_id, simple=False)
+
+    @staticmethod
+    async def update_ticket(
+        ticket_id: str | uuid.UUID,
+        update_data: Dict[str, Any],
+    ) -> Ticket:
+        """Atomically updates a ticket and preloads relations."""
+        payload = update_data.copy()
+        labels = payload.pop("label_ids", None)
+
+        @sync_to_async
+        def _atomic_update() -> None:
+            with transaction.atomic():
+                ticket = (
+                    Ticket.objects.select_for_update()
+                    .filter(pk=ticket_id, deleted_at__isnull=True)
+                    .first()
+                )
+
+                for attr, val in payload.items():
+                    setattr(ticket, attr, val)
+
+                    # Clear relation cache if an FK ID changed
+                    if attr.endswith("_id"):
+                        relation_name = attr[:-3]
+                        try:
+                            field = ticket._meta.get_field(relation_name)
+                            if field.is_cached(ticket):
+                                field.delete_cached_value(ticket)
+                        except Exception:
+                            pass
+
+                ticket.clean()
+                ticket.save()
+
+                if labels is not None:
+                    ticket.labels.set(labels)
+
+        await _atomic_update()
+        return await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
 
     @staticmethod
     async def bulk_update(

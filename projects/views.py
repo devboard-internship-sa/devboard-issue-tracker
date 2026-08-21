@@ -276,6 +276,12 @@ class ProjectTransferOwnershipView(AsyncAPIView):
     )
     async def post(self, request, project_id, format=None):
         """Transfer project owner role, done by project owner/team owner/super admin"""
+
+        """
+        NOTE :The user role is validated with the project transfer ownership permission 
+        class that allows only the super admin, team owner and project owner to call 
+        this route.
+        """
         serializer = TransferProjectOwnershipSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

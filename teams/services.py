@@ -147,10 +147,8 @@ class TeamService:
         if membership.role == TeamRole.OWNER:
             raise ValidationError({"message": "Owner cannot be removed from the team."})
 
-        owned_projects_count = (
-            await ProjectRepository.get_user_owned_projects_in_team_count(
-                team_id=team_id, user_id=user_id
-            )
+        owned_projects_count = await ProjectRepository.get_user_owned_projects_count(
+            user_id=user_id, team_id=team_id
         )
         if owned_projects_count > 0:
             raise ValidationError(
