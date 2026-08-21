@@ -30,3 +30,6 @@ class LabelMinimalSerializer(serializers.ModelSerializer):
         model = Label
         fields = ["id", "name", "color"]
         read_only_fields = fields
+
+class AttachLabelToTicket(serializers.Serializer):
+        label_id = serializers.UUIDField()

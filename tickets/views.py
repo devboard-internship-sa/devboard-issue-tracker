@@ -155,7 +155,7 @@ class ProjectTicketsBacklogView(AsyncAPIView):
         project = await ProjectRepository.get_project_by_id(project_id=project_id)
         if not project:
             return Response(
-                "Project not found.",
+                {"message": "Project not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -173,7 +173,7 @@ class ProjectTicketsBoardView(AsyncAPIView):
         project = await ProjectRepository.get_project_by_id(project_id=project_id)
         if not project:
             return Response(
-                "Project not found.",
+                {"message": "Project not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -201,7 +201,9 @@ class TicketsView(AsyncAPIView):
         """Fetch ticket details by ID."""
         ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
-            return Response("Ticket not found.", status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
+            )
 
         serializer = TicketListSerializer(ticket)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -214,7 +216,9 @@ class TicketsView(AsyncAPIView):
         """Update ticket info."""
         ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
-            return Response("Ticket not found.", status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
+            )
 
         serializer = TicketCreateUpdateSerializer(
             ticket, data=request.data, partial=True
@@ -258,7 +262,7 @@ class TicketsChildrenView(AsyncAPIView):
         parent = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not parent:
             return Response(
-                "Parent/epic not found.",
+                {"message": "Parent not found."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
