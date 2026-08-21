@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from sprints.models import Sprint, SprintStatus
-from tickets.models import Ticket
+from tickets.models import Ticket, TicketStatus
 from users.models import User
 
 
@@ -79,3 +79,33 @@ class SprintRepository:
                 return True
 
         return await _atomic_delete()
+
+    @staticmethod
+    async def complete_sprint(sprint_id: str | uuid.UUID) -> tuple[bool, int]:
+        """Atomically marks the sprint as COMPLETED and rolls over all
+        unfinished tickets back to the backlog.
+        """
+
+        @sync_to_async
+        def _atomic_complete() -> tuple[bool, int]:
+            with transaction.atomic():
+                now = timezone.now()
+
+                updated_sprints = Sprint.objects.filter(
+                    pk=sprint_id,
+                    status=SprintStatus.ACTIVE,
+                    deleted_at__isnull=True,
+                ).update(status=SprintStatus.COMPLETED)
+
+                if updated_sprints == 0:
+                    return False, 0
+
+                rollover_count = (
+                    Ticket.objects.filter(sprint_id=sprint_id, deleted_at__isnull=True)
+                    .exclude(status=TicketStatus.DONE)
+                    .update(sprint_id=None, updated_at=now)
+                )
+
+                return True, rollover_count
+
+        return await _atomic_complete()

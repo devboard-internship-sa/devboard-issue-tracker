@@ -217,11 +217,21 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await SprintRepository.update_sprint_status(
-            sprint_id=sprint.id, status=SprintStatus.COMPLETED
+        success, rollover_count = await SprintRepository.complete_sprint(
+            sprint_id=sprint.id
         )
 
+        if not success:
+            return Response(
+                {"message": "Failed to complete sprint."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         return Response(
-            {"message": "Sprint completed successfully", "sprint_id": sprint.id},
+            {
+                "message": "Sprint completed successfully.",
+                "sprint_id": sprint.id,
+                "rolled_over_tickets_count": rollover_count,
+            },
             status=status.HTTP_200_OK,
         )
