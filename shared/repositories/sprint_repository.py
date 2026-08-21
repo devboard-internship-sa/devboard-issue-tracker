@@ -1,9 +1,12 @@
 import uuid
 from typing import List
 
+from asgiref.sync import sync_to_async
+from django.db import transaction
 from django.utils import timezone
 
 from sprints.models import Sprint, SprintStatus
+from tickets.models import Ticket, TicketStatus
 from users.models import User
 
 
@@ -53,10 +56,56 @@ class SprintRepository:
 
     @staticmethod
     async def soft_delete_sprint(sprint_id: str | uuid.UUID) -> bool:
-        sprint = await SprintRepository.get_by_id(sprint_id)
-        if not sprint:
-            return False
+        """Atomically soft-deletes a sprint and moves all its tickets back to the backlog."""
 
-        sprint.deleted_at = timezone.now()
-        await sprint.asave(update_fields=["deleted_at"])
-        return True
+        @sync_to_async
+        def _atomic_delete() -> bool:
+            with transaction.atomic():
+                sprint = Sprint.objects.filter(
+                    pk=sprint_id, deleted_at__isnull=True
+                ).first()
+                if not sprint:
+                    return False
+
+                now = timezone.now()
+
+                sprint.deleted_at = now
+                sprint.save(update_fields=["deleted_at"])
+
+                Ticket.objects.filter(
+                    sprint_id=sprint_id, deleted_at__isnull=True
+                ).update(sprint_id=None, updated_at=now)
+
+                return True
+
+        return await _atomic_delete()
+
+    @staticmethod
+    async def complete_sprint(sprint_id: str | uuid.UUID) -> tuple[bool, int]:
+        """Atomically marks the sprint as COMPLETED and rolls over all
+        unfinished tickets back to the backlog.
+        """
+
+        @sync_to_async
+        def _atomic_complete() -> tuple[bool, int]:
+            with transaction.atomic():
+                now = timezone.now()
+
+                updated_sprints = Sprint.objects.filter(
+                    pk=sprint_id,
+                    status=SprintStatus.ACTIVE,
+                    deleted_at__isnull=True,
+                ).update(status=SprintStatus.COMPLETED)
+
+                if updated_sprints == 0:
+                    return False, 0
+
+                rollover_count = (
+                    Ticket.objects.filter(sprint_id=sprint_id, deleted_at__isnull=True)
+                    .exclude(status=TicketStatus.DONE)
+                    .update(sprint_id=None, updated_at=now)
+                )
+
+                return True, rollover_count
+
+        return await _atomic_complete()

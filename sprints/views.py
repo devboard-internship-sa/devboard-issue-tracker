@@ -138,17 +138,16 @@ class SprintsView(AsyncAPIView):
         responses={200: dict},
     )
     async def delete(self, request, sprint_id, format=None):
-        """Delete a project"""
-        sprint = await SprintRepository.get_by_id(sprint_id)
-        if not sprint:
+        """Delete a sprint and release tickets to backlog."""
+        deleted = await SprintRepository.soft_delete_sprint(sprint_id=sprint_id)
+        if not deleted:
             return Response(
-                {"message": "Sprint not found"}, status=status.HTTP_404_NOT_FOUND
+                {"message": "Sprint not found"},
+                status=status.HTTP_404_NOT_FOUND,
             )
 
-        await SprintRepository.soft_delete_sprint(sprint_id=sprint_id)
-
         return Response(
-            {"message": "Project deleted successfully"},
+            {"message": "Sprint deleted successfully and tickets moved to backlog."},
             status=status.HTTP_200_OK,
         )
 
@@ -218,11 +217,21 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await SprintRepository.update_sprint_status(
-            sprint_id=sprint.id, status=SprintStatus.COMPLETED
+        success, rollover_count = await SprintRepository.complete_sprint(
+            sprint_id=sprint.id
         )
 
+        if not success:
+            return Response(
+                {"message": "Failed to complete sprint."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         return Response(
-            {"message": "Sprint completed successfully", "sprint_id": sprint.id},
+            {
+                "message": "Sprint completed successfully.",
+                "sprint_id": sprint.id,
+                "rolled_over_tickets_count": rollover_count,
+            },
             status=status.HTTP_200_OK,
         )

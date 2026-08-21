@@ -6,7 +6,9 @@ from django.db.models import Count, Prefetch
 from django.utils import timezone
 
 from projects.models import Project, ProjectMembership
+from sprints.models import Sprint
 from teams.models import Team, TeamMembership, TeamRole
+from tickets.models import Ticket
 from users.models import User
 
 
@@ -103,25 +105,39 @@ class TeamRepository:
 
     @staticmethod
     async def soft_delete_team(team_id: str) -> bool:
-        """Atomically soft-deletes a team and cascades to all its active projects."""
-        team = await TeamRepository.get_team_by_id(team_id)
-        if not team:
-            return False
+        """Atomically soft-deletes a team and cascades to all its active
+        projects, sprints, and tickets."""
 
         now = timezone.now()
 
         @sync_to_async
-        def _cascade_soft_delete():
+        def _cascade_soft_delete_team() -> bool:
             with transaction.atomic():
-                Team.objects.filter(id=team_id).update(deleted_at=now)
+                team = Team.objects.filter(id=team_id, deleted_at__isnull=True).first()
+                if not team:
+                    return False
 
-                Project.objects.filter(
-                    team_id=team_id,
+                team.deleted_at = now
+                team.save(update_fields=["deleted_at"])
+
+                active_projects = Project.objects.filter(
+                    team_id=team_id, deleted_at__isnull=True
+                )
+
+                Ticket.objects.filter(
+                    project__in=active_projects,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now, updated_at=now)
+
+                Sprint.objects.filter(
+                    project__in=active_projects,
                     deleted_at__isnull=True,
                 ).update(deleted_at=now)
 
-        await _cascade_soft_delete()
-        return True
+                active_projects.update(deleted_at=now, updated_at=now)
+                return True
+
+        return await _cascade_soft_delete_team()
 
     @staticmethod
     async def add_team_membership(

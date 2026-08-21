@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -19,7 +19,7 @@ class TicketService:
         """Validates the existence and project associations of related entities"""
         project = await ProjectRepository.get_project_by_id(project_id=project_id)
         if not project:
-            raise ValidationError({"project": "Project not found."})
+            raise ValidationError({"message": "Project not found."})
 
         assignee_id = data.get("assignee_id")
         if assignee_id:
@@ -39,7 +39,7 @@ class TicketService:
             sprint = await SprintRepository.get_by_id(sprint_id)
             if not sprint or str(sprint.project_id) != str(project_id):
                 raise ValidationError(
-                    {"sprint_id": "Sprint not found in this project."}
+                    {"message": "Sprint not found in this project."}
                 )
 
         parent_id = data.get("parent_id")
@@ -47,7 +47,7 @@ class TicketService:
             parent = await TicketRepository.get_by_id(parent_id, simple=True)
             if not parent or str(parent.project_id) != str(project_id):
                 raise ValidationError(
-                    {"parent_id": "Parent ticket not found in this project."}
+                    {"message": "Parent ticket not found in this project."}
                 )
 
         label_ids = data.get("label_ids", [])
@@ -147,8 +147,8 @@ class TicketService:
         """Validates ticket existence and performs cascading soft-deletion."""
         ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not ticket:
-            raise NotFound({"ticket": "Ticket not found."})
+            raise NotFound({"message": "Ticket not found."})
 
         deleted = await TicketRepository.soft_delete(ticket_id=ticket_id)
         if not deleted:
-            raise ValidationError({"ticket": "Failed to delete the ticket."})
+            raise ValidationError({"message": "Failed to delete the ticket."})

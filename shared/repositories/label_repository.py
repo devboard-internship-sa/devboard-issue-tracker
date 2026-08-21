@@ -2,6 +2,7 @@ import uuid
 from typing import List
 
 from labels.models import Label
+from tickets.models import Ticket
 
 
 class LabelRepository:
@@ -48,3 +49,15 @@ class LabelRepository:
         ).acount()
 
         return count == len(unique_ids)
+
+    @staticmethod
+    async def attach_label(ticket: Ticket, label: Label) -> Ticket:
+        """Attaches a label to a ticket."""
+        await ticket.labels.aadd(label)
+        return ticket
+
+    @staticmethod
+    async def detach_label(ticket: Ticket, label: Label) -> Ticket:
+        """Detaches a label from a ticket."""
+        await ticket.labels.aremove(label)
+        return ticket

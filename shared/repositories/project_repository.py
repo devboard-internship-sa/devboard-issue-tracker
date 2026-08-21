@@ -1,3 +1,4 @@
+import uuid
 from typing import List, Optional
 
 from asgiref.sync import sync_to_async
@@ -6,6 +7,8 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from projects.models import Project, ProjectMembership, ProjectRole
+from sprints.models import Sprint
+from tickets.models import Ticket
 from users.models import User
 
 
@@ -131,14 +134,38 @@ class ProjectRepository:
         return await _create_project_sync()
 
     @staticmethod
-    async def soft_delete_project(project_id: str) -> bool:
-        project = await ProjectRepository.get_project_by_id(project_id)
-        if not project:
-            return False
+    async def soft_delete_project(project_id: str | uuid.UUID) -> bool:
+        """
+        Atomically soft-deletes a project and cascades
+        to all its active tickets and sprints.
+        """
+        now = timezone.now()
 
-        project.deleted_at = timezone.now()
-        await project.asave(update_fields=["deleted_at"])
-        return True
+        @sync_to_async
+        def _cascade_soft_delete_project() -> bool:
+            with transaction.atomic():
+                project = Project.objects.filter(
+                    id=project_id, deleted_at__isnull=True
+                ).first()
+                if not project:
+                    return False
+
+                project.deleted_at = now
+                project.save(update_fields=["deleted_at"])
+
+                Ticket.objects.filter(
+                    project_id=project_id,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now, updated_at=now)
+
+                Sprint.objects.filter(
+                    project_id=project_id,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now)
+
+                return True
+
+        return await _cascade_soft_delete_project()
 
     @staticmethod
     async def add_project_membership(

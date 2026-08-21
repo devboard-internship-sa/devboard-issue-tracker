@@ -5,14 +5,21 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from labels.serializers import LabelCreateUpdateSerializer, LabelResponseSerializer
+from labels.serializers import (
+    AttachLabelToTicket,
+    LabelCreateUpdateSerializer,
+    LabelResponseSerializer,
+)
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
     CanManageProjectLabels,
+    CanManageProjectTickets,
     CanViewProject,
 )
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
+from shared.repositories.ticket_repository import TicketRepository
+from tickets.serializers import TicketMinimalSerializer
 
 
 class ProjectsLabelsView(AsyncAPIView):
@@ -129,3 +136,59 @@ class LabelsView(AsyncAPIView):
             {"message": "Could not delete the label."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class TicketAddLabelView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanManageProjectTickets]
+
+    @extend_schema(request=AttachLabelToTicket, responses={204: None})
+    async def post(self, request, ticket_id, format=None):
+        """Attach a label to a ticket."""
+        serializer = AttachLabelToTicket(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        if not ticket:
+            return Response(
+                {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        label = await LabelRepository.get_by_id(
+            label_id=serializer.validated_data["label_id"]
+        )
+        if not label:
+            return Response(
+                {"message": "Label not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        if ticket.project_id != label.project_id:
+            return Response(
+                "Cannot attach a label from a different project.",
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        await LabelRepository.attach_label(ticket=ticket, label=label)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TicketDetachLabelView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanManageProjectTickets]
+
+    @extend_schema(responses={204: None})
+    async def delete(self, request, ticket_id, label_id, format=None):
+        """Remove a label from a ticket."""
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        if not ticket:
+            return Response(
+                {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        label = await LabelRepository.get_by_id(label_id=label_id)
+        if not label:
+            return Response(
+                {"message": "Label not found."}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        await LabelRepository.detach_label(ticket=ticket, label=label)
+        return Response(status=status.HTTP_204_NO_CONTENT)
