@@ -8,6 +8,7 @@ from shared.permissions.permissions_map import (
     Perm,
 )
 from shared.permissions.roles import get_project_role
+from shared.repositories.comment_repository import CommentRepository
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.sprint_repository import SprintRepository
 from shared.repositories.ticket_repository import TicketRepository
@@ -34,6 +35,13 @@ class HasProjectPermission(BasePermission):
         if "label_id" in kwargs:
             label = await LabelRepository.get_by_id(kwargs["label_id"])
             return label.project_id if label else None
+
+        if "comment_id" in kwargs:
+            comment = await CommentRepository.get_by_id(kwargs["comment_id"])
+            if not comment:
+                return None
+            ticket = await TicketRepository.get_by_id(comment.ticket_id)
+            return ticket.project_id if ticket else None
 
         return None
 
@@ -79,3 +87,11 @@ class CanManageSprint(HasProjectPermission):
 
 class CanManageProjectTickets(HasProjectPermission):
     required_permission = Perm.TICKET_MANAGE
+
+
+class CanCreateComment(HasProjectPermission):
+    required_permission = Perm.COMMENT_CREATE
+
+
+class CanModerateComments(HasProjectPermission):
+    required_permission = Perm.COMMENT_MODERATE
