@@ -107,7 +107,7 @@ class TicketListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class TicketBulkUpdateSerializer(serializers.ModelSerializer):
+class TicketBulkUpdateSerializer(serializers.Serializer):
     ticket_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
     status = serializers.ChoiceField(
         choices=TicketStatus.choices,
