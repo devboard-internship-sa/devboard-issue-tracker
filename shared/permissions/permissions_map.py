@@ -25,6 +25,10 @@ class Perm:
     # --- Label Actions ---
     LABEL_MANAGE = "label:manage"
 
+    # --- Comment Actions ---
+    COMMENT_CREATE = "comment:create"
+    COMMENT_MODERATE = "comment:moderate"
+
 
 TEAM_ROLE_PERMISSIONS = {
     TeamRole.OWNER: {
@@ -57,6 +61,8 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.SPRINT_MANAGE,
         Perm.LABEL_MANAGE,
         Perm.TICKET_MANAGE,
+        Perm.COMMENT_CREATE,
+        Perm.COMMENT_MODERATE,
     },
     ProjectRole.PROJECT_ADMIN: {
         Perm.PROJECT_VIEW,
@@ -65,13 +71,17 @@ PROJECT_ROLE_PERMISSIONS = {
         Perm.SPRINT_MANAGE,
         Perm.LABEL_MANAGE,
         Perm.TICKET_MANAGE,
+        Perm.COMMENT_CREATE,
+        Perm.COMMENT_MODERATE,
     },
     ProjectRole.CONTRIBUTOR: {
         Perm.PROJECT_VIEW,
         Perm.LABEL_MANAGE,
-        Perm.TICKET_MANAGE
+        Perm.TICKET_MANAGE,
+        Perm.COMMENT_CREATE,
     },
     ProjectRole.VIEWER: {
         Perm.PROJECT_VIEW,
+        Perm.COMMENT_CREATE,
     },
 }

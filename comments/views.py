@@ -7,12 +7,25 @@ from rest_framework.response import Response
 
 from comments.serializers import CommentCreateUpdateSerializer, CommentListSerializer
 from shared.async_views import AsyncAPIView
+from shared.permissions.project_permissions import (
+    CanCreateComment,
+    CanModerateComments,
+    CanViewProject,
+)
 from shared.repositories.comment_repository import CommentRepository
 from shared.repositories.ticket_repository import TicketRepository
 
 
 class TicketCommentsView(AsyncAPIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method in ["GET"]:
+            permission_classes = [IsAuthenticated, CanViewProject]
+        elif self.request.method in ["POST"]:
+            permission_classes = [IsAuthenticated, CanCreateComment]
+        else:
+            permission_classes = [IsAuthenticated]
+
+        return [permission() for permission in permission_classes]
 
     @extend_schema(
         request=CommentCreateUpdateSerializer, responses={201: CommentListSerializer}
@@ -76,7 +89,11 @@ class CommentsView(AsyncAPIView):
                 {"message": "Comment not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        if comment.author_id != request.user.id:
+        has_mod_permission = await sync_to_async(CanModerateComments().has_permission)(
+            request, self
+        )
+        print(has_mod_permission)
+        if comment.author_id != request.user.id and not has_mod_permission:
             return Response(
                 {"message": "You do not have permission to edit this comment"},
                 status=status.HTTP_403_FORBIDDEN,
@@ -106,7 +123,11 @@ class CommentsView(AsyncAPIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if comment.author_id != request.user.id:
+        has_mod_permission = await sync_to_async(CanModerateComments().has_permission)(
+            request, self
+        )
+
+        if comment.author_id != request.user.id and not has_mod_permission:
             return Response(
                 {"message": "You do not have permission to delete this comment"},
                 status=status.HTTP_403_FORBIDDEN,
