@@ -1,4 +1,3 @@
-from asgiref.sync import sync_to_async
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -11,11 +10,7 @@ from integrations.serializers.notification_serializers import (
     UnreadCountResponseSerializer,
 )
 from shared.async_views import AsyncAPIView
-from shared.permissions.project_permissions import (
-    CanDeleteProject,
-    CanEditProject,
-    CanViewProject,
-)
+from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
 
 
@@ -36,6 +31,12 @@ class UserNotificationListProxyView(AsyncAPIView):
     )
     async def get(self, request, user_id):
         """Retrieve user notifications with optional is_read filtering."""
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            return Response(
+                {"message": "User does not exist or is inactive"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
@@ -58,6 +59,12 @@ class UserNotificationUnreadCountProxyView(AsyncAPIView):
     )
     async def get(self, request, user_id):
         """Fetch the unread notification count for the specified user."""
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            return Response(
+                {"message": "User does not exist or is inactive"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
@@ -79,6 +86,12 @@ class UserNotificationMarkReadProxyView(AsyncAPIView):
     )
     async def put(self, request, user_id, notification_id):
         """Marks an individual notification as read."""
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            return Response(
+                {"message": "User does not exist or is inactive"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
@@ -100,6 +113,12 @@ class UserNotificationMarkAllReadProxyView(AsyncAPIView):
     )
     async def put(self, request, user_id, notification_id):
         """Marks all unread notifications as read for a user in bulk."""
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            return Response(
+                {"message": "User does not exist or is inactive"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
@@ -121,6 +140,13 @@ class UserNotificationProxyView(AsyncAPIView):
     )
     async def delete(self, request, user_id, notification_id):
         """Delete a user notification by ID."""
+        user = await UserRepository.get_by_id(user_id)
+        if not user:
+            return Response(
+                {"message": "User does not exist or is inactive"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }

@@ -20,27 +20,27 @@ urlpatterns = [
     path("logout/", LogoutTokenProxyView.as_view(), name="auth-logout"),
     path("logout/all/", LogoutAllTokenProxyView.as_view(), name="auth-logout-all"),
     path(
-        "email/validate",
+        "email/validate/",
         ValidateEmailProxyView.as_view(),
         name="auth-email-validate",
     ),
     path(
-        "email/resend-validation",
+        "email/resend-validation/",
         ResendEmailValidationProxyView.as_view(),
         name="auth-email-resend-validation",
     ),
     path(
-        "password/change",
+        "password/change/",
         ChangePasswordProxyView.as_view(),
         name="auth-password-change",
     ),
     path(
-        "password/reset",
+        "password/reset/",
         ResetPasswordProxyView.as_view(),
         name="auth-password-reset",
     ),
     path(
-        "password/reset-confirm",
+        "password/reset-confirm/",
         ResetPasswordConfirmProxyView.as_view(),
         name="auth-password-reset-confirm",
     ),

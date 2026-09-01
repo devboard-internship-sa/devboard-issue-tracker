@@ -1,4 +1,3 @@
-from asgiref.sync import sync_to_async
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -11,16 +10,13 @@ from integrations.serializers.channel_serializers import (
     ChannelConfigUpdateSerializer,
 )
 from shared.async_views import AsyncAPIView
-from shared.permissions.project_permissions import (
-    CanDeleteProject,
-    CanEditProject,
-    CanViewProject,
-)
+from shared.permissions.project_permissions import CanDeleteProject, CanEditProject
+from shared.repositories.project_repository import ProjectRepository
 from shared.services.service_client import ServiceClient
 
 
 class ChannelListProxyView(AsyncAPIView):
-    permission_classes = [IsAuthenticated, CanViewProject]
+    permission_classes = [IsAuthenticated, CanEditProject]
 
     @extend_schema(
         parameters=[
@@ -35,6 +31,11 @@ class ChannelListProxyView(AsyncAPIView):
     )
     async def get(self, request, project_id):
         """Lists notification channels for a project, optionally filtered by is_active."""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
@@ -54,6 +55,11 @@ class ChannelListProxyView(AsyncAPIView):
     )
     async def post(self, request, project_id):
         """Register a new Slack/Discord channel configuration."""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
 
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
@@ -79,6 +85,12 @@ class ChannelDetailProxyView(AsyncAPIView):
     )
     async def put(self, request, project_id, channel_id):
         """Updates channel configuration with tenant ownership verification."""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
@@ -95,6 +107,12 @@ class ChannelDetailProxyView(AsyncAPIView):
     )
     async def delete(self, request, project_id, channel_id):
         """Removes a channel configuration with tenant ownership verification."""
+        project = await ProjectRepository.get_project_by_id(project_id)
+        if not project:
+            return Response(
+                {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }

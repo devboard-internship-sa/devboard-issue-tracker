@@ -4,6 +4,10 @@ from integrations.views.channel_views import (
     ChannelDetailProxyView,
     ChannelListProxyView,
 )
+from integrations.views.inbound_webhook_views import (
+    InboundWebhookProxyView,
+    InboundWebhooksListProxyView,
+)
 from integrations.views.notification_views import (
     UserNotificationListProxyView,
     UserNotificationMarkAllReadProxyView,
@@ -49,5 +53,16 @@ urlpatterns = [
         "users/<uuid:user_id>/notifications/<uuid:notification_id>/",
         UserNotificationProxyView.as_view(),
         name="user-notification-detail",
+    ),
+    # --- Inbound Webhooks ---
+    path(
+        "projects/<uuid:project_id>/webhooks/inbound/",
+        InboundWebhooksListProxyView.as_view(),
+        name="project-inbound-webhook-list-create",
+    ),
+    path(
+        "projects/<uuid:project_id>/webhooks/inbound/<uuid:webhook_id>",
+        InboundWebhookProxyView.as_view(),
+        name="project-inbound-webhook",
     ),
 ]
