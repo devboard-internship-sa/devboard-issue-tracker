@@ -12,6 +12,7 @@ from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
+from users.models import UserRole
 from users.serializers import (
     AdminCreateUserSerializer,
     UserCreateSerializer,
@@ -46,10 +47,16 @@ class UserListView(AsyncAPIView):
 
         validated_data = serializer.validated_data
 
-        existing_user = await UserRepository.get_by_email(validated_data.get("email"))
-        if existing_user:
+        if await UserRepository.get_by_email(validated_data.get("email")):
             return Response(
                 {"message": "User already exists"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        username = validated_data.get("username")
+        if username and await UserRepository.exists_by_username(username):
+            return Response(
+                {"message": "Username already taken."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -115,7 +122,9 @@ class UserView(AsyncAPIView):
             )
 
         is_self = str(request.user.id) == str(user_id)
-        is_superadmin = getattr(request.user, "global_role", None) == "super_admin"
+        is_superadmin = (
+            getattr(request.user, "global_role", None) == UserRole.SUPER_ADMIN
+        )
 
         if not (is_self or is_superadmin):
             return Response(
@@ -145,7 +154,9 @@ class UserView(AsyncAPIView):
             )
 
         is_self = str(request.user.id) == str(user_id)
-        is_superadmin = getattr(request.user, "global_role", None) == "super_admin"
+        is_superadmin = (
+            getattr(request.user, "global_role", None) == UserRole.SUPER_ADMIN
+        )
 
         if not (is_self or is_superadmin):
             return Response(

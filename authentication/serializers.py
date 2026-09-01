@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from users.models import username_validator
 from users.serializers import validate_digits_only
 
 # --- Auth Request Serializers ---
@@ -8,6 +9,9 @@ from users.serializers import validate_digits_only
 class AuthRegisterSerializer(serializers.Serializer):
     email = serializers.EmailField(required=True)
     password = serializers.CharField(min_length=8, write_only=True, required=True)
+    username = serializers.CharField(
+        validators=[username_validator], required=True, max_length=32
+    )
     first_name = serializers.CharField(max_length=128, required=True)
     last_name = serializers.CharField(
         max_length=128,

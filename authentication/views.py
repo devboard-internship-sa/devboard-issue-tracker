@@ -40,10 +40,16 @@ class RegisterProxyView(AsyncAPIView):
 
         validated_data = serializer.validated_data
 
-        existing_user = await UserRepository.get_by_email(validated_data.get("email"))
-        if existing_user:
+        if await UserRepository.get_by_email(validated_data.get("email")):
             return Response(
                 {"message": "User already exists"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        username = validated_data.get("username")
+        if username and await UserRepository.exists_by_username(username):
+            return Response(
+                {"message": "Username already taken."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

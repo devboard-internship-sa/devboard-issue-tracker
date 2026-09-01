@@ -1,5 +1,5 @@
 import uuid
-from typing import Optional
+from typing import List, Optional
 
 from django.db.models import QuerySet
 from django.utils import timezone
@@ -27,11 +27,47 @@ class UserRepository:
     async def get_by_email(email: str) -> Optional[User]:
         """Retrieve an active user by email."""
         try:
+            return await User.objects.aget(email=email, deleted_at__isnull=True)
+        except (User.DoesNotExist, ValueError):
+            return None
+
+    @staticmethod
+    async def get_by_username(username: str) -> Optional[User]:
+        """Retrieve an active user by username (case-insensitive)."""
+        if not username:
+            return None
+        try:
             return await User.objects.aget(
-                email=email, deleted_at__isnull=True, is_validated=True
+                username__iexact=username,
+                deleted_at__isnull=True,
+                is_validated=True,
             )
         except (User.DoesNotExist, ValueError):
             return None
+
+    @staticmethod
+    async def get_users_by_usernames(usernames: List[str]) -> List[User]:
+        """Bulk fetch active users matching a list of usernames (used for @mention resolution)."""
+        if not usernames:
+            return []
+        queryset = User.objects.filter(
+            username__in=usernames, deleted_at__isnull=True, is_validated=True
+        )
+        return [user async for user in queryset]
+
+    @staticmethod
+    async def exists_by_username(
+        username: str, exclude_user_id: Optional[uuid.UUID | str] = None
+    ) -> bool:
+        """Check if an active user already exists with this username."""
+        if not username:
+            return False
+        queryset = User.objects.filter(
+            username__iexact=username, deleted_at__isnull=True
+        )
+        if exclude_user_id:
+            queryset = queryset.exclude(pk=exclude_user_id)
+        return await queryset.aexists()
 
     @staticmethod
     async def create(validated_data: dict) -> User:
@@ -40,8 +76,9 @@ class UserRepository:
 
     @staticmethod
     async def soft_delete(user: User) -> User:
-        """Soft-delete user by setting email to None and setting deleted_at."""
+        """Soft-delete user by setting email/username to None and setting deleted_at."""
         user.email = None
+        user.username = None
         user.deleted_at = timezone.now()
         await user.asave()
         return user
@@ -52,7 +89,7 @@ class UserRepository:
         if not phone_number:
             return False
         return await User.objects.filter(
-            phone_number=phone_number, deleted_at__isnull=True, is_validated=True
+            phone_number=phone_number, deleted_at__isnull=True
         ).aexists()
 
     @staticmethod
