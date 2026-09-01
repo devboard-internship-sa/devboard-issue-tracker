@@ -5,6 +5,7 @@ from django.db import models, transaction
 from django.db.models import Count, Prefetch
 from django.utils import timezone
 
+from comments.models import Comment
 from projects.models import Project, ProjectMembership
 from sprints.models import Sprint
 from teams.models import Team, TeamMembership, TeamRole
@@ -106,7 +107,7 @@ class TeamRepository:
     @staticmethod
     async def soft_delete_team(team_id: str) -> bool:
         """Atomically soft-deletes a team and cascades to all its active
-        projects, sprints, and tickets."""
+        projects, sprints, tickets and comments."""
 
         now = timezone.now()
 
@@ -124,6 +125,11 @@ class TeamRepository:
                     team_id=team_id, deleted_at__isnull=True
                 )
 
+                Comment.objects.filter(
+                    ticket__project__in=active_projects,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now, updated_at=now)
+
                 Ticket.objects.filter(
                     project__in=active_projects,
                     deleted_at__isnull=True,
@@ -134,7 +140,7 @@ class TeamRepository:
                     deleted_at__isnull=True,
                 ).update(deleted_at=now)
 
-                active_projects.update(deleted_at=now, updated_at=now)
+                active_projects.update(deleted_at=now)
                 return True
 
         return await _cascade_soft_delete_team()

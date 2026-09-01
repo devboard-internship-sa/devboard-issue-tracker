@@ -5,6 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from authentication.serializers import PasswordResetResponseSerializer
+from devboard_issue_tracker.config import settings
 from shared.async_views import AsyncAPIView
 from shared.permissions.team_permissions import (
     CanDeleteTeam,
@@ -13,7 +14,9 @@ from shared.permissions.team_permissions import (
     CanTransferTeamOwnership,
     CanViewTeam,
 )
+from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
+from shared.services.service_client import ServiceClient
 from teams.serializers import (
     TeamCreateSerializer,
     TeamDetailSerializer,
@@ -118,6 +121,20 @@ class SingleTeamView(AsyncAPIView):
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        active_projects = await ProjectRepository.get_projects_by_team_id(team_id, True)
+        active_project_ids = [str(project.id) for project in active_projects]
+
+        if active_project_ids:
+            internal_headers = {
+                "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+            }
+            await ServiceClient.post(
+                settings.DEVBOARD_INTEGRATIONS_URL,
+                "/api/internal/projects/cleanup",
+                data={"project_ids": active_project_ids},
+                headers=internal_headers,
             )
 
         deleted = await TeamRepository.soft_delete_team(team_id=team_id)

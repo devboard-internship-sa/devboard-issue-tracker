@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from comments.models import Comment
 from projects.models import Project, ProjectMembership, ProjectRole
 from sprints.models import Sprint
 from tickets.models import Ticket
@@ -35,23 +36,20 @@ class ProjectRepository:
         return projects
 
     @staticmethod
-    async def get_projects_by_team_id(team_id: str) -> List[Project]:
+    async def get_projects_by_team_id(
+        team_id: str, simple: bool = True
+    ) -> List[Project]:
         """Retrieves all active projects in a specific team."""
-        projects = []
-        queryset = (
-            Project.objects.filter(
-                team_id=team_id,
-                deleted_at__isnull=True,
-                team__deleted_at__isnull=True,
-            )
-            .select_related("created_by", "team")
-            .order_by("created_at")
-        )
+        queryset = Project.objects.filter(
+            team_id=team_id,
+            deleted_at__isnull=True,
+            team__deleted_at__isnull=True,
+        ).order_by("created_at")
 
-        async for project in queryset:
-            projects.append(project)
+        if not simple:
+            queryset = queryset.select_related("created_by", "team")
 
-        return projects
+        return [project async for project in queryset]
 
     @staticmethod
     async def get_project_by_id(project_id: str) -> Optional[Project]:
@@ -137,7 +135,7 @@ class ProjectRepository:
     async def soft_delete_project(project_id: str | uuid.UUID) -> bool:
         """
         Atomically soft-deletes a project and cascades
-        to all its active tickets and sprints.
+        to all its active tickets, comments and sprints.
         """
         now = timezone.now()
 
@@ -152,6 +150,11 @@ class ProjectRepository:
 
                 project.deleted_at = now
                 project.save(update_fields=["deleted_at"])
+
+                Comment.objects.filter(
+                    ticket__project_id=project_id,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now, updated_at=now)
 
                 Ticket.objects.filter(
                     project_id=project_id,

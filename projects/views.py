@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from authentication.serializers import PasswordResetResponseSerializer
+from devboard_issue_tracker.config import settings
 from projects.serializers import (
     ProjectCreateSerializer,
     ProjectListSerializer,
@@ -28,6 +29,7 @@ from shared.permissions.project_permissions import (
 from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
+from shared.services.service_client import ServiceClient
 
 
 class ProjectsView(AsyncAPIView):
@@ -101,7 +103,9 @@ class SingleProjectInTeamView(AsyncAPIView):
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        projects = await ProjectRepository.get_projects_by_team_id(team_id=team_id)
+        projects = await ProjectRepository.get_projects_by_team_id(
+            team_id=team_id, simple=False
+        )
         serializer = ProjectListSerializer(projects, many=True)
         return Response(serializer.data)
 
@@ -164,6 +168,16 @@ class SingleProjectView(AsyncAPIView):
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
+        await ServiceClient.post(
+            settings.DEVBOARD_INTEGRATIONS_URL,
+            f"/api/internal/projects/{project_id}/cleanup",
+            headers=internal_headers,
+        )
 
         await ProjectRepository.soft_delete_project(project_id=project_id)
 
