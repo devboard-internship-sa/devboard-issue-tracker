@@ -92,7 +92,7 @@ class CommentsView(AsyncAPIView):
         has_mod_permission = await sync_to_async(CanModerateComments().has_permission)(
             request, self
         )
-        print(has_mod_permission)
+        
         if comment.author_id != request.user.id and not has_mod_permission:
             return Response(
                 {"message": "You do not have permission to edit this comment"},

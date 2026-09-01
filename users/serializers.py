@@ -27,7 +27,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "email", "first_name", "last_name", "phone_number"]
+        fields = ["id", "email", "username", "first_name", "last_name", "phone_number"]
         extra_kwargs = {
             "id": {"read_only": False, "required": True},
             "email": {"required": True},
@@ -47,6 +47,7 @@ class AdminCreateUserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             "email",
+            "username",
             "first_name",
             "last_name",
             "password",
@@ -67,13 +68,19 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["first_name", "last_name", "phone_number"]
+        fields = [
+            "first_name",
+            "last_name",
+            "phone_number",
+            "discord_id",
+            "slack_id",
+        ]
 
 
 class UserListSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["id", "first_name", "last_name", "email"]
+        fields = ["id", "username", "first_name", "last_name", "email"]
 
 
 class UserDetailSerializer(serializers.ModelSerializer):
@@ -82,10 +89,13 @@ class UserDetailSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "email",
+            "username",
             "first_name",
             "last_name",
             "profile_picture",
             "phone_number",
+            "discord_id",
+            "slack_id",
         ]
 
 
@@ -97,6 +107,7 @@ class UserMinimalSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "email",
+            "username",
             "first_name",
             "last_name",
             "profile_picture",
