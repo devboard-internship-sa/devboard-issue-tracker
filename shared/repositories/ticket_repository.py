@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
 
+from comments.models import Comment
 from labels.models import Label
 from projects.models import Project
 from sprints.models import SprintStatus
@@ -280,6 +281,11 @@ class TicketRepository:
                 )
 
                 all_ids_to_delete = [ticket.id] + direct_child_ids + sub_child_ids
+
+                Comment.objects.filter(
+                    ticket_id__in=all_ids_to_delete,
+                    deleted_at__isnull=True,
+                ).update(deleted_at=now, updated_at=now)
 
                 Ticket.objects.filter(pk__in=all_ids_to_delete).update(
                     deleted_at=now, updated_at=now

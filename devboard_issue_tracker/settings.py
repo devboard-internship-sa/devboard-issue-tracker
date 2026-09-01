@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "labels",
     "tickets",
     "comments",
+    "integrations",
     "rest_framework",
     "drf_spectacular",
 ]

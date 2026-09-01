@@ -197,20 +197,26 @@ class UserView(AsyncAPIView):
         if auth_header:
             headers["Authorization"] = auth_header
 
-        data, status_code = await ServiceClient.delete(
+        auth_data, auth_status = await ServiceClient.delete(
             settings.DEVBOARD_AUTH_URL,
             f"/api/auth/delete/{user_id}",
             headers=headers,
         )
 
-        if status_code == status.HTTP_200_OK:
-            await TeamRepository.cleanup_user_memberships(str(user_id))
-            await ProjectRepository.cleanup_user_memberships(str(user_id))
+        if auth_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+            return Response(auth_data, status=auth_status)
 
-            await UserRepository.soft_delete(user)
-            return Response(
-                {"message": "User deleted successfully"},
-                status=status.HTTP_200_OK,
-            )
+        await ServiceClient.delete(
+            settings.DEVBOARD_INTEGRATIONS_URL,
+            f"/api/users/{user_id}/notifications",
+            headers=headers,
+        )
 
-        return Response(data, status=status_code)
+        await TeamRepository.cleanup_user_memberships(str(user_id))
+        await ProjectRepository.cleanup_user_memberships(str(user_id))
+
+        await UserRepository.soft_delete(user)
+        return Response(
+            {"message": "User deleted successfully"},
+            status=status.HTTP_200_OK,
+        )
