@@ -1,3 +1,4 @@
+from asgiref.sync import sync_to_async
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -51,7 +52,7 @@ class ChannelListProxyView(AsyncAPIView):
 
     @extend_schema(
         request=ChannelConfigCreateSerializer,
-        responses={200: ChannelConfigResponseSerializer(many=True)},
+        responses={201: ChannelConfigResponseSerializer},
     )
     async def post(self, request, project_id):
         """Register a new Slack/Discord channel configuration."""
@@ -61,13 +62,17 @@ class ChannelListProxyView(AsyncAPIView):
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
+        serializer = ChannelConfigCreateSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         data, status_code = await ServiceClient.post(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/channels",
-            data=request.data,
+            data=serializer.validated_data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)
@@ -91,13 +96,17 @@ class ChannelDetailProxyView(AsyncAPIView):
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
+        serializer = ChannelConfigUpdateSerializer(data=request.data, partial=True)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         data, status_code = await ServiceClient.put(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/channels/{channel_id}",
-            data=request.data,
+            data=serializer.validated_data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)

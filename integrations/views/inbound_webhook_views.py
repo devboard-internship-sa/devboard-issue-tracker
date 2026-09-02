@@ -1,3 +1,4 @@
+from asgiref.sync import sync_to_async
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -11,6 +12,7 @@ from integrations.serializers.inbound_webhook_serializers import (
 )
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
+    CanDeleteProject,
     CanEditProject,
 )
 from shared.repositories.project_repository import ProjectRepository
@@ -32,13 +34,17 @@ class InboundWebhooksListProxyView(AsyncAPIView):
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
+        serializer = InboundWebhookCreateSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         data, status_code = await ServiceClient.post(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/webhooks/inbound",
-            data=request.data,
+            data=serializer.validated_data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)
@@ -66,7 +72,10 @@ class InboundWebhooksListProxyView(AsyncAPIView):
 
 
 class InboundWebhookProxyView(AsyncAPIView):
-    permission_classes = [IsAuthenticated, CanEditProject]
+    def get_permissions(self):
+        if self.request.method == "DELETE":
+            return [IsAuthenticated(), CanDeleteProject()]
+        return [IsAuthenticated(), CanEditProject()]
 
     @extend_schema(
         responses={200: InboundWebhookResponseSerializer},
@@ -101,13 +110,17 @@ class InboundWebhookProxyView(AsyncAPIView):
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
+        serializer = InboundWebhookUpdateSerializer(data=request.data, partial=True)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         data, status_code = await ServiceClient.put(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/webhooks/inbound/{webhook_id}",
-            data=request.data,
+            data=serializer.validated_data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)
