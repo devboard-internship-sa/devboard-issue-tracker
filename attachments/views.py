@@ -1,3 +1,5 @@
+import uuid
+
 from asgiref.sync import sync_to_async
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -5,13 +7,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attachments.serializers import (
+    FileReadSerializer,
     FileUploadRequestSerializer,
     UploadUrlResponseSerializer,
 )
-from devboard_issue_tracker.config import settings
+from attachments.services import EntityAttachmentService
 from shared.async_views import AsyncAPIView
-from shared.services.entity_access import AttachmentAction, assert_entity_access
-from shared.services.service_client import ServiceClient
 
 
 class AttachmentUploadProxyView(AsyncAPIView):
@@ -27,22 +28,23 @@ class AttachmentUploadProxyView(AsyncAPIView):
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        await assert_entity_access(
+        response_data, status_code = await EntityAttachmentService.request_upload_url(
             user=request.user,
-            entity_type=serializer.validated_data["entity_type"],
-            entity_id=serializer.validated_data["entity_id"],
-            action=AttachmentAction.UPLOAD,
+            validated_data=serializer.validated_data,
         )
-        data = serializer.data
-        data["uploader_id"] = str(request.user.id)
+        return Response(response_data, status=status_code)
 
-        internal_headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-        }
-        response_data, status_code = await ServiceClient.post(
-            settings.DEVBOARD_FILES_URL,
-            "/api/files/upload-url",
-            data=data,
-            headers=internal_headers,
+
+class AttachmentConfirmUploadProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: FileReadSerializer},
+    )
+    async def post(self, request, file_id: uuid.UUID):
+        """Confirm direct client upload completion and register attachment locally."""
+        response_data, status_code = await EntityAttachmentService.confirm_upload(
+            user=request.user,
+            file_id=file_id,
         )
         return Response(response_data, status=status_code)
