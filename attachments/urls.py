@@ -2,8 +2,9 @@ from django.urls import path
 
 from attachments.views import (
     AttachmentConfirmUploadProxyView,
-    AttachmentUploadProxyView,
     AttachmentProxyView,
+    AttachmentUploadProxyView,
+    DownloadAttachmentProxyView,
     ListAttachmentsProxyView,
 )
 
@@ -27,5 +28,10 @@ urlpatterns = [
         "<uuid:file_id>/confirm/",
         AttachmentConfirmUploadProxyView.as_view(),
         name="attachments-confirm-upload",
+    ),
+    path(
+        "<uuid:file_id>/download/",
+        DownloadAttachmentProxyView.as_view(),
+        name="download-attachment",
     ),
 ]

@@ -41,7 +41,7 @@ class ChannelListProxyView(AsyncAPIView):
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = await ServiceClient.get(
+        data, status_code, _ = await ServiceClient.get(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/channels",
             params=request.query_params.dict(),

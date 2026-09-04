@@ -65,6 +65,14 @@ class BulkDownloadUrlRequestSerializer(serializers.Serializer):
     inline = serializers.BooleanField(default=True)
 
 
+class DownloadUrlRequestSerializer(serializers.Serializer):
+    inline = serializers.BooleanField(
+        default=True,
+        required=False,
+        help_text="If True, preview the file in browser. If False, force attachment download.",
+    )
+
+
 class FileListQuerySerializer(serializers.Serializer):
     entity_type = serializers.ChoiceField(choices=EntityType.choices, required=True)
     entity_id = serializers.UUIDField(required=True)

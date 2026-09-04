@@ -41,7 +41,7 @@ class UserNotificationListProxyView(AsyncAPIView):
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = await ServiceClient.get(
+        data, status_code, _ = await ServiceClient.get(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/users/{user_id}/notifications",
             params=request.query_params.dict(),
@@ -69,7 +69,7 @@ class UserNotificationUnreadCountProxyView(AsyncAPIView):
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = await ServiceClient.get(
+        data, status_code, _ = await ServiceClient.get(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/users/{user_id}/notifications/unread-count",
             headers=internal_headers,

@@ -136,12 +136,13 @@ class EntityAttachmentService:
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        return await ServiceClient.get(
+        data, status_code, _ = await ServiceClient.get(
             settings.DEVBOARD_FILES_URL,
             "/api/files",
             params=params,
             headers=internal_headers,
         )
+        return data, status_code
 
     @staticmethod
     async def get_file_data(
@@ -162,16 +163,19 @@ class EntityAttachmentService:
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        return await ServiceClient.get(
+        data, status_code, _ = await ServiceClient.get(
             settings.DEVBOARD_FILES_URL,
             f"/api/files/{file_id}",
             headers=internal_headers,
         )
+        return data, status_code
 
     @staticmethod
-    async def delete_file(user: User, file_id: uuid.UUID) -> int:
+    async def delete_file(
+        user: User, file_id: uuid.UUID
+    ) -> Tuple[str | Dict[str, Any], int]:
         """
-        Validates read access for the target entity, delete file from MinIO
+        Validates delete access for the target entity, delete file from MinIO
         and delete local row
         """
         file = await EntityAttachmentRepository.get_by_file_id(file_id)
@@ -212,3 +216,39 @@ class EntityAttachmentService:
             )
 
         return del_data, del_status
+
+    @staticmethod
+    async def get_download_url(
+        user: User, file_id: uuid.UUID, query_param: Dict[str, Any]
+    ) -> Tuple[str | Dict[str, Any], int]:
+        """
+        Validates read access for the target entity and fetches
+        the redirect Location / presigned URL from the files microservice.
+        """
+        file = await EntityAttachmentRepository.get_by_file_id(file_id)
+        if not file:
+            raise NotFound(f"File with id {file_id} not found.")
+
+        await assert_entity_access(
+            user=user,
+            entity_type=file.entity_type,
+            entity_id=file.entity_id,
+            action=AttachmentAction.READ,
+        )
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+        response_data, status_code, headers = await ServiceClient.get(
+            settings.DEVBOARD_FILES_URL,
+            f"/api/files/{file_id}/download",
+            params=query_param,
+            headers=internal_headers,
+            follow_redirects=False,
+        )
+
+        if status_code == status.HTTP_307_TEMPORARY_REDIRECT:
+            redirect_url = headers.get("location") or headers.get("Location")
+            return redirect_url, status_code
+
+        return response_data, status_code
