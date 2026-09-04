@@ -92,7 +92,6 @@ class UserDetailSerializer(serializers.ModelSerializer):
             "username",
             "first_name",
             "last_name",
-            "profile_picture",
             "phone_number",
             "discord_id",
             "slack_id",
@@ -110,7 +109,6 @@ class UserMinimalSerializer(serializers.ModelSerializer):
             "username",
             "first_name",
             "last_name",
-            "profile_picture",
             "deleted_at",
         ]
         read_only_fields = fields

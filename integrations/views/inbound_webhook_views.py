@@ -28,7 +28,7 @@ class InboundWebhooksListProxyView(AsyncAPIView):
     )
     async def post(self, request, project_id):
         """Create a new inbound webhook integration and generate a secret token."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -54,7 +54,7 @@ class InboundWebhooksListProxyView(AsyncAPIView):
     )
     async def get(self, request, project_id):
         """List all inbound webhook configurations for a project."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -82,7 +82,7 @@ class InboundWebhookProxyView(AsyncAPIView):
     )
     async def get(self, request, project_id, webhook_id):
         """Get details of a specific inbound webhook configuration."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -104,7 +104,7 @@ class InboundWebhookProxyView(AsyncAPIView):
     )
     async def put(self, request, project_id, webhook_id):
         """Update active status or rotate secret token."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -130,7 +130,7 @@ class InboundWebhookProxyView(AsyncAPIView):
     )
     async def delete(self, request, project_id, webhook_id):
         """Delete an inbound webhook configuration."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND

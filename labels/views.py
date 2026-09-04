@@ -45,7 +45,7 @@ class ProjectsLabelsView(AsyncAPIView):
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND

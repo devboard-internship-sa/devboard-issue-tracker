@@ -26,7 +26,7 @@ class TeamService:
         if not user:
             raise NotFound("User does not exist or is inactive.")
 
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             raise NotFound("Team does not exist.")
 
@@ -85,7 +85,7 @@ class TeamService:
                 {"role": "Former owner must be demoted to 'admin' or 'member'."}
             )
 
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             raise NotFound("Team does not exist.")
 
@@ -134,7 +134,7 @@ class TeamService:
         if not user:
             raise NotFound("User does not exist or is inactive.")
 
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             raise NotFound("Team does not exist.")
 
@@ -176,7 +176,7 @@ class TeamService:
         if not user:
             raise NotFound("User does not exist or is inactive.")
 
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             raise NotFound("Team does not exist.")
 

@@ -4,9 +4,12 @@ from typing import List, Optional
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from attachments.models import EntityType
+from shared.repositories.registry import register_repository
 from users.models import User
 
 
+@register_repository(EntityType.USER)
 class UserRepository:
     @staticmethod
     async def get_all_active() -> QuerySet[User]:

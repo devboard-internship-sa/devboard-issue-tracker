@@ -152,7 +152,7 @@ class ProjectTicketsBacklogView(AsyncAPIView):
     @extend_schema(responses={200: TicketListSerializer(many=True)})
     async def get(self, request, project_id, format=None):
         """List unassigned backlog tickets."""
-        project = await ProjectRepository.get_project_by_id(project_id=project_id)
+        project = await ProjectRepository.get_by_id(project_id=project_id)
         if not project:
             return Response(
                 {"message": "Project not found."},
@@ -170,7 +170,7 @@ class ProjectTicketsBoardView(AsyncAPIView):
     @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
     async def get(self, request, project_id, format=None):
         """List board view for the active sprint."""
-        project = await ProjectRepository.get_project_by_id(project_id=project_id)
+        project = await ProjectRepository.get_by_id(project_id=project_id)
         if not project:
             return Response(
                 {"message": "Project not found."},

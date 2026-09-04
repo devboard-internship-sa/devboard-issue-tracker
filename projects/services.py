@@ -19,7 +19,7 @@ class ProjectService:
         if role == ProjectRole.OWNER:
             raise ValidationError("Cannot set role to 'owner' directly.")
 
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             raise NotFound("Project not found")
 
@@ -73,7 +73,7 @@ class ProjectService:
     @staticmethod
     async def remove_member_from_project(project_id: str, user_id: str) -> None:
         """Validates business rules and deletes a member from a project."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             raise NotFound("Project not found")
 
@@ -108,7 +108,7 @@ class ProjectService:
                 {"role": "Cannot set role to 'owner' directly. Use ownership transfer."}
             )
 
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             raise NotFound("Project does not exist.")
 
@@ -151,7 +151,7 @@ class ProjectService:
                 }
             )
 
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             raise NotFound("Project does not exist.")
 
