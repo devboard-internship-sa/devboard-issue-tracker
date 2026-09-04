@@ -5,14 +5,17 @@ from django.db import models, transaction
 from django.db.models import Count, Prefetch
 from django.utils import timezone
 
+from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership
+from shared.repositories.registry import register_repository
 from sprints.models import Sprint
 from teams.models import Team, TeamMembership, TeamRole
 from tickets.models import Ticket
 from users.models import User
 
 
+@register_repository(EntityType.TEAM)
 class TeamRepository:
     @staticmethod
     async def get_teams_by_user_id(user_id: str) -> List[Team]:
@@ -35,7 +38,7 @@ class TeamRepository:
         return teams
 
     @staticmethod
-    async def get_team_by_id(team_id: str) -> Optional[Team]:
+    async def get_by_id(team_id: str) -> Optional[Team]:
         return await (
             Team.objects.filter(id=team_id, deleted_at__isnull=True)
             .select_related("created_by")

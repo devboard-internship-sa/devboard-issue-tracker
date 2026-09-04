@@ -7,14 +7,17 @@ from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
 
+from attachments.models import EntityType
 from comments.models import Comment
 from labels.models import Label
 from projects.models import Project
+from shared.repositories.registry import register_repository
 from sprints.models import SprintStatus
 from tickets.models import Ticket, TicketPriority, TicketStatus, TicketType
 from users.models import User
 
 
+@register_repository(EntityType.TICKET)
 class TicketRepository:
     @staticmethod
     def _base_queryset() -> QuerySet[Ticket]:
@@ -36,7 +39,7 @@ class TicketRepository:
 
     @staticmethod
     async def get_by_id(
-        ticket_id: str | uuid.UUID, simple: bool = False
+        ticket_id: str | uuid.UUID, simple: bool = True
     ) -> Optional[Ticket]:
         """Retrieves a single ticket by id."""
         if simple:

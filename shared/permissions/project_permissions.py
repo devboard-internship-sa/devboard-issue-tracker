@@ -40,7 +40,7 @@ class HasProjectPermission(BasePermission):
             comment = await CommentRepository.get_by_id(kwargs["comment_id"])
             if not comment:
                 return None
-            ticket = await TicketRepository.get_by_id(comment.ticket_id)
+            ticket = await TicketRepository.get_by_id(comment.ticket_id, simple=True)
             return ticket.project_id if ticket else None
 
         return None

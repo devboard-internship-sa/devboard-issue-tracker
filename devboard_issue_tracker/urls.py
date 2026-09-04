@@ -35,5 +35,6 @@ urlpatterns = [
     path("api/sprints/", include("sprints.urls")),
     path("api/tickets/", include("tickets.urls")),
     path("api/comments/", include("comments.urls")),
+    path("api/attachments/", include("attachments.urls")),
     path("api/", include("integrations.urls")),
 ]

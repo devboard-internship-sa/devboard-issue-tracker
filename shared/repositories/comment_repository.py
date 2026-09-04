@@ -3,10 +3,13 @@ from typing import List
 
 from django.utils import timezone
 
+from attachments.models import EntityType
 from comments.models import Comment
+from shared.repositories.registry import register_repository
 from users.models import User
 
 
+@register_repository(EntityType.COMMENT)
 class CommentRepository:
     @staticmethod
     async def get_by_id(comment_id: str | uuid.UUID) -> Comment | None:

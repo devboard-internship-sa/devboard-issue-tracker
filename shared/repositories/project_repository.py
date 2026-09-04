@@ -6,13 +6,16 @@ from django.db import transaction
 from django.db.models import Prefetch
 from django.utils import timezone
 
+from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership, ProjectRole
+from shared.repositories.registry import register_repository
 from sprints.models import Sprint
 from tickets.models import Ticket
 from users.models import User
 
 
+@register_repository(EntityType.PROJECT)
 class ProjectRepository:
     @staticmethod
     async def get_projects_by_user_id(user_id: str) -> List[Project]:
@@ -52,7 +55,7 @@ class ProjectRepository:
         return [project async for project in queryset]
 
     @staticmethod
-    async def get_project_by_id(project_id: str) -> Optional[Project]:
+    async def get_by_id(project_id: str) -> Optional[Project]:
         return await (
             Project.objects.filter(
                 id=project_id,

@@ -32,7 +32,7 @@ class ChannelListProxyView(AsyncAPIView):
     )
     async def get(self, request, project_id):
         """Lists notification channels for a project, optionally filtered by is_active."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -41,7 +41,7 @@ class ChannelListProxyView(AsyncAPIView):
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        data, status_code = await ServiceClient.get(
+        data, status_code, _ = await ServiceClient.get(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/channels",
             params=request.query_params.dict(),
@@ -56,7 +56,7 @@ class ChannelListProxyView(AsyncAPIView):
     )
     async def post(self, request, project_id):
         """Register a new Slack/Discord channel configuration."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -90,7 +90,7 @@ class ChannelDetailProxyView(AsyncAPIView):
     )
     async def put(self, request, project_id, channel_id):
         """Updates channel configuration with tenant ownership verification."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
@@ -116,7 +116,7 @@ class ChannelDetailProxyView(AsyncAPIView):
     )
     async def delete(self, request, project_id, channel_id):
         """Removes a channel configuration with tenant ownership verification."""
-        project = await ProjectRepository.get_project_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND

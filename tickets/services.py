@@ -17,7 +17,7 @@ class TicketService:
         project_id: str | uuid.UUID, data: Dict[str, Any]
     ) -> None:
         """Validates the existence and project associations of related entities"""
-        project = await ProjectRepository.get_project_by_id(project_id=project_id)
+        project = await ProjectRepository.get_by_id(project_id=project_id)
         if not project:
             raise ValidationError({"message": "Project not found."})
 

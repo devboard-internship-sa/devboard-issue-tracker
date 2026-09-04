@@ -83,7 +83,7 @@ class SingleTeamView(AsyncAPIView):
     )
     async def get(self, request, team_id, format=None):
         """Retrieve a team by ID"""
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
@@ -97,7 +97,7 @@ class SingleTeamView(AsyncAPIView):
     )
     async def put(self, request, team_id, format=None):
         """Update team name"""
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
@@ -117,7 +117,7 @@ class SingleTeamView(AsyncAPIView):
     )
     async def delete(self, request, team_id, format=None):
         """Soft delete a team and cascade to child projects."""
-        team = await TeamRepository.get_team_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id)
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
