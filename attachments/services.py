@@ -2,7 +2,7 @@ import uuid
 from typing import Any, Dict, Tuple
 
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from attachments.models import EntityType
 from devboard_issue_tracker.config import settings
@@ -47,7 +47,9 @@ class EntityAttachmentService:
         return response_data, status_code
 
     @staticmethod
-    async def confirm_upload(user: User, file_id: uuid.UUID):
+    async def confirm_upload(
+        user: User, file_id: uuid.UUID
+    ) -> Tuple[Dict[str, Any], int]:
         """
         Confirms upload with files microservice, validates security scans,
         links attachment locally and handles avatar replacement.
@@ -109,3 +111,59 @@ class EntityAttachmentService:
             )
 
         return response_data, status_code
+
+    @staticmethod
+    async def list_attachments(
+        user: User,
+        query_params: Dict[str, Any],
+    ) -> Tuple[Dict[str, Any], int]:
+        """
+        Validates read access for the target entity and fetches
+        the paginated file list from the Files microservice.
+        """
+        await assert_entity_access(
+            user=user,
+            entity_type=query_params["entity_type"],
+            entity_id=query_params["entity_id"],
+            action=AttachmentAction.READ,
+        )
+
+        params = {}
+        for k, v in query_params.items():
+            if v is not None:
+                params[k] = v if isinstance(v, (int, float, bool)) else str(v)
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+        return await ServiceClient.get(
+            settings.DEVBOARD_FILES_URL,
+            "/api/files",
+            params=params,
+            headers=internal_headers,
+        )
+
+    @staticmethod
+    async def get_file_data(
+        user: User, file_id: uuid.UUID
+    ) -> Tuple[Dict[str, Any], int]:
+        """Validates read access for the target entity and fetches file metadata"""
+        file = await EntityAttachmentRepository.get_by_file_id(file_id)
+        if not file:
+            raise NotFound(f"File with id {file_id} not found.")
+
+        await assert_entity_access(
+            user=user,
+            entity_type=file.entity_type,
+            entity_id=file.entity_id,
+            action=AttachmentAction.READ,
+        )
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+        return await ServiceClient.get(
+            settings.DEVBOARD_FILES_URL,
+            f"/api/files/{file_id}",
+            headers=internal_headers,
+        )

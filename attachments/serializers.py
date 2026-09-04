@@ -63,3 +63,18 @@ class BulkDownloadUrlRequestSerializer(serializers.Serializer):
         max_length=100,
     )
     inline = serializers.BooleanField(default=True)
+
+
+class FileListQuerySerializer(serializers.Serializer):
+    entity_type = serializers.ChoiceField(choices=EntityType.choices, required=True)
+    entity_id = serializers.UUIDField(required=True)
+    uploader_id = serializers.UUIDField(required=False, default=None)
+    status = serializers.ChoiceField(
+        choices=["pending", "completed", "failed"],
+        required=False,
+        default="completed",
+    )
+    limit = serializers.IntegerField(
+        min_value=1, max_value=100, default=20, required=False
+    )
+    offset = serializers.IntegerField(min_value=0, default=0, required=False)

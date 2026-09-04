@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attachments.serializers import (
+    FileListQuerySerializer,
+    FileListResponseSerializer,
     FileReadSerializer,
     FileUploadRequestSerializer,
     UploadUrlResponseSerializer,
@@ -44,6 +46,41 @@ class AttachmentConfirmUploadProxyView(AsyncAPIView):
     async def post(self, request, file_id: uuid.UUID):
         """Confirm direct client upload completion and register attachment locally."""
         response_data, status_code = await EntityAttachmentService.confirm_upload(
+            user=request.user,
+            file_id=file_id,
+        )
+        return Response(response_data, status=status_code)
+
+
+class ListAttachmentsProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        parameters=[FileListQuerySerializer],
+        responses={200: FileListResponseSerializer(many=True)},
+    )
+    async def get(self, request):
+        """Retrieve all file records filtered by entity, status, and uploader."""
+        serializer = FileListQuerySerializer(data=request.query_params)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await EntityAttachmentService.list_attachments(
+            user=request.user,
+            query_params=serializer.validated_data,
+        )
+        return Response(response_data, status=status_code)
+
+
+class GetAttachmentProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        responses={200: FileReadSerializer},
+    )
+    async def get(self, request, file_id):
+        """Retrieve database metadata for a file record."""
+        response_data, status_code = await EntityAttachmentService.get_file_data(
             user=request.user,
             file_id=file_id,
         )
