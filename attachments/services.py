@@ -167,3 +167,48 @@ class EntityAttachmentService:
             f"/api/files/{file_id}",
             headers=internal_headers,
         )
+
+    @staticmethod
+    async def delete_file(user: User, file_id: uuid.UUID) -> int:
+        """
+        Validates read access for the target entity, delete file from MinIO
+        and delete local row
+        """
+        file = await EntityAttachmentRepository.get_by_file_id(file_id)
+        if not file:
+            raise NotFound(f"File with id {file_id} not found.")
+
+        await assert_entity_access(
+            user=user,
+            entity_type=file.entity_type,
+            entity_id=file.entity_id,
+            action=AttachmentAction.DELETE,
+        )
+
+        if str(user.id) != str(file.uploader_id):
+            raise PermissionDenied("You can only delete your own files.")
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
+        del_data, del_status = await ServiceClient.delete(
+            settings.DEVBOARD_FILES_URL,
+            f"/api/files/{file_id}",
+            headers=internal_headers,
+        )
+
+        if del_status in (
+            status.HTTP_200_OK,
+            status.HTTP_204_NO_CONTENT,
+            status.HTTP_404_NOT_FOUND,
+        ):
+            await EntityAttachmentRepository.delete_by_file_id(file_id)
+            return None, status.HTTP_204_NO_CONTENT
+        else:
+            logger.warning(
+                f"Failed to delete file {file_id} from "
+                f"files microservice (status: {del_status})"
+            )
+
+        return del_data, del_status

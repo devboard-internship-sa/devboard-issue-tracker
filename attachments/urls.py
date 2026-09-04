@@ -3,7 +3,7 @@ from django.urls import path
 from attachments.views import (
     AttachmentConfirmUploadProxyView,
     AttachmentUploadProxyView,
-    GetAttachmentProxyView,
+    AttachmentProxyView,
     ListAttachmentsProxyView,
 )
 
@@ -20,7 +20,7 @@ urlpatterns = [
     ),
     path(
         "<uuid:file_id>/",
-        GetAttachmentProxyView.as_view(),
+        AttachmentProxyView.as_view(),
         name="get-attachments",
     ),
     path(

@@ -72,7 +72,7 @@ class ListAttachmentsProxyView(AsyncAPIView):
         return Response(response_data, status=status_code)
 
 
-class GetAttachmentProxyView(AsyncAPIView):
+class AttachmentProxyView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
@@ -84,4 +84,15 @@ class GetAttachmentProxyView(AsyncAPIView):
             user=request.user,
             file_id=file_id,
         )
+        return Response(response_data, status=status_code)
+
+    @extend_schema(responses={204: None, 404: None, 502: None})
+    async def delete(self, request, file_id):
+        """Delete a file from storage first, then remove its database metadata."""
+        response_data, status_code = await EntityAttachmentService.delete_file(
+            user=request.user, file_id=file_id
+        )
+        if status_code == status.HTTP_204_NO_CONTENT:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+
         return Response(response_data, status=status_code)
