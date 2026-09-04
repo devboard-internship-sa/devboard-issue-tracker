@@ -1,28 +1,42 @@
 import uuid
 from typing import List, Optional
 
-from django.db.models import QuerySet
+from django.db.models import OuterRef, QuerySet, Subquery
 from django.utils import timezone
 
-from attachments.models import EntityType
+from attachments.models import EntityAttachment, EntityType
 from shared.repositories.registry import register_repository
 from users.models import User
+
+
+def with_profile_picture(queryset):
+    """Annotates a User queryset with the file_id of their current avatar, if any."""
+    avatar_subquery = EntityAttachment.objects.filter(
+        entity_type=EntityType.USER,
+        entity_id=OuterRef("pk"),
+    ).values("file_id")[:1]
+
+    return queryset.annotate(profile_picture=Subquery(avatar_subquery))
 
 
 @register_repository(EntityType.USER)
 class UserRepository:
     @staticmethod
     async def get_all_active() -> QuerySet[User]:
-        """Fetch all verified, non-soft-deleted users."""
-        return User.objects.filter(is_validated=True, deleted_at__isnull=True)
+        """Fetch all verified, non-soft-deleted users annotated with their profile picture."""
+        qs = User.objects.filter(is_validated=True, deleted_at__isnull=True)
+        return with_profile_picture(qs)
 
     @staticmethod
     async def get_by_id(user_id: uuid.UUID | str) -> Optional[User]:
-        """Retrieve an active user by ID."""
+        """Retrieve an active user by ID annotated with profile picture."""
         try:
-            return await User.objects.aget(
-                pk=user_id, deleted_at__isnull=True, is_validated=True
+            qs = with_profile_picture(
+                User.objects.filter(
+                    pk=user_id, deleted_at__isnull=True, is_validated=True
+                )
             )
+            return await qs.afirst()
         except (User.DoesNotExist, ValueError):
             return None
 
