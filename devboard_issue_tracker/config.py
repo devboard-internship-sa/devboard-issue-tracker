@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     DEVBOARD_AUTH_URL: str = Field(..., min_length=1)
     DEVBOARD_EMAIL_URL: str = Field(..., min_length=1)
     DEVBOARD_INTEGRATIONS_URL: str = Field(..., min_length=1)
-
+    MAX_FILE_SIZE_BYTES: int = 5 * 1024 * 1024
     JWT_SECRET_KEY: SecretStr = Field(..., min_length=32)
     ALGORITHM: str = Field(default="HS256")
 

@@ -20,7 +20,6 @@ class User(models.Model):
     email = models.EmailField(unique=True, null=True, blank=True)
     first_name = models.CharField(max_length=128)
     last_name = models.CharField(max_length=128)
-    profile_picture = models.ImageField(upload_to="avatars/", null=True, blank=True)
     phone_number = models.CharField(max_length=15, null=False, blank=False)
     username = models.CharField(
         max_length=32,
