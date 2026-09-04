@@ -128,3 +128,23 @@ class DownloadAttachmentProxyView(AsyncAPIView):
             )
 
         return Response(result, status=status_code)
+
+
+class BulkDownloadUrlsProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        request=BulkDownloadUrlRequestSerializer,
+        responses={200: FileDownloadUrlSerializer(many=True)},
+    )
+    async def post(self, request):
+        """Generate presigned URLs for multiple files in a single call."""
+        serializer = BulkDownloadUrlRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await EntityAttachmentService.bulk_download_url(
+            user=request.user,
+            validated_data=serializer.validated_data,
+        )
+        return Response(response_data, status=status_code)

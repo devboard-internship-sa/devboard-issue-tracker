@@ -1,10 +1,11 @@
 import uuid
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, List, Tuple
 
 from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from attachments.models import EntityType
+from attachments.serializers import BulkDownloadUrlRequestSerializer
 from devboard_issue_tracker.config import settings
 from shared.repositories.attachment_repository import EntityAttachmentRepository
 from shared.services.entity_access import AttachmentAction, assert_entity_access
@@ -251,4 +252,50 @@ class EntityAttachmentService:
             redirect_url = headers.get("location") or headers.get("Location")
             return redirect_url, status_code
 
+        return response_data, status_code
+
+    @staticmethod
+    async def bulk_download_url(
+        user: User,
+        validated_data: Dict[str, Any],
+    ) -> Tuple[List[Dict[str, Any]], int]:
+        """
+        Resolves each file_id via EntityAttachment, checks READ access,
+        and requests presigned download URLs for the authorized subset from the files microservice.
+        """
+        file_ids = validated_data["file_ids"]
+        inline = validated_data.get("inline", True)
+
+        attachments = await EntityAttachmentRepository.filter_by_file_ids(file_ids)
+        authorized_file_ids = []
+
+        for file in attachments:
+            try:
+                await assert_entity_access(
+                    user=user,
+                    entity_type=file.entity_type,
+                    entity_id=file.entity_id,
+                    action=AttachmentAction.READ,
+                )
+                authorized_file_ids.append(str(file.file_id))
+            except (NotFound, PermissionDenied):
+                continue
+
+        if not authorized_file_ids:
+            return [], status.HTTP_200_OK
+
+        payload = BulkDownloadUrlRequestSerializer(
+            {"file_ids": authorized_file_ids, "inline": inline}
+        )
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
+        response_data, status_code = await ServiceClient.post(
+            settings.DEVBOARD_FILES_URL,
+            "/api/files/download-urls",
+            data=payload.data,
+            headers=internal_headers,
+        )
         return response_data, status_code

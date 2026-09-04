@@ -46,3 +46,12 @@ class EntityAttachmentRepository:
             file_id=file_id
         ).adelete()
         return deleted_count
+
+    @staticmethod
+    async def filter_by_file_ids(
+        file_ids: List[str | uuid.UUID],
+    ) -> list[EntityAttachment]:
+        """Fetch all attachment records matching a list of file IDs."""
+        return [
+            file async for file in EntityAttachment.objects.filter(file_id__in=file_ids)
+        ]

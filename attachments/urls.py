@@ -4,6 +4,7 @@ from attachments.views import (
     AttachmentConfirmUploadProxyView,
     AttachmentProxyView,
     AttachmentUploadProxyView,
+    BulkDownloadUrlsProxyView,
     DownloadAttachmentProxyView,
     ListAttachmentsProxyView,
 )
@@ -18,6 +19,11 @@ urlpatterns = [
         "upload-url/",
         AttachmentUploadProxyView.as_view(),
         name="attachments-upload-url",
+    ),
+    path(
+        "download-urls/",
+        BulkDownloadUrlsProxyView.as_view(),
+        name="download-attachments-urls",
     ),
     path(
         "<uuid:file_id>/",
