@@ -115,7 +115,17 @@ class UserView(AsyncAPIView):
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
             )
-        serializer = UserDetailSerializer(user)
+
+        is_self = str(request.user.id) == str(user_id)
+        is_superadmin = (
+            getattr(request.user, "global_role", None) == UserRole.SUPER_ADMIN
+        )
+
+        if is_self or is_superadmin:
+            serializer = UserDetailSerializer(user)
+        else:
+            serializer = UserListSerializer(user)
+
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(

@@ -5,6 +5,12 @@ from rest_framework import status
 from rest_framework.exceptions import APIException
 
 
+class ServiceUnavailable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = "Upstream service temporarily unavailable."
+    default_code = "service_unavailable"
+
+
 class ServiceClient:
     @staticmethod
     async def post(
@@ -32,9 +38,8 @@ class ServiceClient:
                     )
                 return parsed_data, response.status_code
             except httpx.RequestError as exc:
-                raise APIException(
-                    detail=f"Failed to reach service: {str(exc)}",
-                    code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                raise ServiceUnavailable(
+                    detail=f"Failed to reach upstream service: {str(exc)}"
                 )
 
     @staticmethod
@@ -61,9 +66,8 @@ class ServiceClient:
                 return parsed_data, response.status_code, response.headers
 
             except httpx.RequestError as exc:
-                raise APIException(
-                    detail=f"Failed to reach service: {str(exc)}",
-                    code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                raise ServiceUnavailable(
+                    detail=f"Failed to reach upstream service: {str(exc)}"
                 )
 
     @staticmethod
@@ -86,9 +90,8 @@ class ServiceClient:
                     response.json() if response.content else {}
                 ), response.status_code
             except httpx.RequestError as exc:
-                raise APIException(
-                    detail=f"Failed to reach service: {str(exc)}",
-                    code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                raise ServiceUnavailable(
+                    detail=f"Failed to reach upstream service: {str(exc)}"
                 )
 
     @staticmethod
@@ -111,9 +114,8 @@ class ServiceClient:
                     response.json() if response.content else {}
                 ), response.status_code
             except httpx.RequestError as exc:
-                raise APIException(
-                    detail=f"Failed to reach service: {str(exc)}",
-                    code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                raise ServiceUnavailable(
+                    detail=f"Failed to reach upstream service: {str(exc)}"
                 )
 
     @staticmethod
@@ -133,7 +135,6 @@ class ServiceClient:
                     response.json() if response.content else {}
                 ), response.status_code
             except httpx.RequestError as exc:
-                raise APIException(
-                    detail=f"Failed to reach service: {str(exc)}",
-                    code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                raise ServiceUnavailable(
+                    detail=f"Failed to reach upstream service: {str(exc)}"
                 )
