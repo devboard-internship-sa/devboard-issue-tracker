@@ -41,6 +41,15 @@ class UserListView(AsyncAPIView):
     )
     async def post(self, request, format=None):
         """Admin creates a new user in Auth API and syncs to Core DB with rollback handling."""
+        if (
+            not request.user
+            or getattr(request.user, "global_role", None) != UserRole.SUPER_ADMIN
+        ):
+            return Response(
+                {"detail": "You do not have permission to perform this action."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = AdminCreateUserSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

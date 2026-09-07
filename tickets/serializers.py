@@ -111,7 +111,6 @@ class TicketBulkUpdateSerializer(serializers.Serializer):
     ticket_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
     status = serializers.ChoiceField(
         choices=TicketStatus.choices,
-        default=TicketStatus.TO_DO,
         required=False,
         allow_null=True,
     )

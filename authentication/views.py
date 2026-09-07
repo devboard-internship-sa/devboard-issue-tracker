@@ -226,7 +226,7 @@ class ResendEmailValidationProxyView(AsyncAPIView):
         auth=[],
     )
     async def post(self, request):
-        """Verify email validation token and revoke existing user sessions."""
+        """Resends a validation email to an unvalidated user account."""
         serializer = PasswordResetRequestSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -311,7 +311,7 @@ class ResetPasswordConfirmProxyView(AsyncAPIView):
         auth=[],
     )
     async def post(self, request):
-        """Initiate password reset process by generating a token and emailing the user."""
+        """Verify reset token, update password, and revoke existing user sessions."""
         serializer = PasswordResetConfirmRequestSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)

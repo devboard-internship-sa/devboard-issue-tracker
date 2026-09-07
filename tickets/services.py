@@ -159,7 +159,7 @@ class TicketService:
         """Validates ticket relationships and updates single ticket."""
         ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not ticket:
-            raise ValidationError({"message": "Ticket not found."})
+            raise NotFound({"message": "Ticket not found."})
 
         await TicketService.validate_ticket_relations(
             project_id=ticket.project_id, data=data

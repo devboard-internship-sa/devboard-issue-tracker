@@ -107,7 +107,7 @@ async def assert_entity_access(
         await _assert_project_perm(user, ticket.project_id, Perm.PROJECT_VIEW)
 
         if action.is_mutation:
-            is_author = str(entity.user_id) == str(user.id)
+            is_author = str(entity.author_id) == str(user.id)
             project_role = await get_project_role(user, str(ticket.project_id))
             can_moderate = Perm.COMMENT_MODERATE in PROJECT_ROLE_PERMISSIONS.get(
                 project_role, set()

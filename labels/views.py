@@ -164,7 +164,7 @@ class TicketAddLabelView(AsyncAPIView):
 
         if ticket.project_id != label.project_id:
             return Response(
-                "Cannot attach a label from a different project.",
+                {"message": "Cannot attach a label from a different project."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

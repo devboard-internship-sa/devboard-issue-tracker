@@ -31,7 +31,7 @@ class EntityAttachmentService:
             action=AttachmentAction.UPLOAD,
         )
 
-        payload = validated_data
+        payload = validated_data.copy()
         payload["entity_id"] = str(payload["entity_id"])
         payload["entity_type"] = str(payload["entity_type"])
         payload["uploader_id"] = str(user.id)

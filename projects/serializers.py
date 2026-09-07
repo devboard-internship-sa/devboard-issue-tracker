@@ -90,7 +90,7 @@ class ProjectMemberUpdateRoleSerializer(serializers.Serializer):
             ProjectRole.CONTRIBUTOR,
             ProjectRole.PROJECT_ADMIN,
         ],
-        default=ProjectRole.VIEWER,
+        required=True,
     )
 
 

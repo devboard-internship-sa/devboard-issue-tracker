@@ -24,7 +24,7 @@ class TicketRepository:
         """Base queryset that prefetches relations"""
         active_labels_prefetch = Prefetch(
             "labels",
-            queryset=Label.objects.filter().order_by("name"),
+            queryset=Label.objects.order_by("name"),
         )
         return (
             Ticket.objects.filter(deleted_at__isnull=True)

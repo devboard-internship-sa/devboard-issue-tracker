@@ -268,6 +268,6 @@ class TransferOwnershipView(AsyncAPIView):
         )
 
         return Response(
-            {"message": "Team owner role transfered successfully"},
+            {"message": "Team owner role transferred successfully"},
             status=status.HTTP_200_OK,
         )
