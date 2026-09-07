@@ -10,6 +10,7 @@ from shared.async_views import AsyncAPIView
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
+from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
 from users.models import UserRole
@@ -225,11 +226,20 @@ class UserView(AsyncAPIView):
         if auth_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
             return Response(auth_data, status=auth_status)
 
-        await ServiceClient.delete(
+        notif_data, notif_status = await ServiceClient.delete(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/users/{user_id}/notifications",
             headers=headers,
         )
+
+        if notif_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+            logger.warning(
+                "Failed to delete notifications in integrations service for user_id %s. "
+                "Status %s, response: %s",
+                user_id,
+                notif_status,
+                notif_data,
+            )
 
         await TeamRepository.cleanup_user_memberships(str(user_id))
         await ProjectRepository.cleanup_user_memberships(str(user_id))

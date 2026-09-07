@@ -153,8 +153,11 @@ class TeamRepository:
         team: Team,
         user: User,
         role: str = TeamRole.MEMBER,
-    ) -> TeamMembership:
+    ) -> Optional[TeamMembership]:
         """Adds a user to a team with a specific role."""
+        if team.deleted_at is not None:
+            return None
+
         return await TeamMembership.objects.acreate(
             team=team,
             user=user,
@@ -222,6 +225,7 @@ class TeamRepository:
                     TeamMembership.objects.filter(
                         team_id=team_id,
                         user_id=user_id,
+                        team__deleted_at__isnull=True,
                     )
                     .exclude(role=TeamRole.OWNER)
                     .delete()
@@ -232,6 +236,7 @@ class TeamRepository:
 
                 ProjectMembership.objects.filter(
                     project__team_id=team_id,
+                    project__deleted_at__isnull=True,
                     user_id=user_id,
                 ).delete()
 
@@ -255,11 +260,13 @@ class TeamRepository:
                     team_id=team_id,
                     user_id=current_owner_id,
                     role=TeamRole.OWNER,
+                    team__deleted_at__isnull=True,
                 ).update(role=demoted_role)
 
                 TeamMembership.objects.filter(
                     team_id=team_id,
                     user_id=new_owner_id,
+                    team__deleted_at__isnull=True,
                 ).update(role=TeamRole.OWNER)
 
         await _transfer_sync()

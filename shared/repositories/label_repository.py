@@ -9,7 +9,13 @@ class LabelRepository:
     @staticmethod
     async def get_by_id(label_id: str | uuid.UUID) -> Label | None:
         return (
-            await Label.objects.filter(pk=label_id).select_related("project").afirst()
+            await Label.objects.filter(
+                pk=label_id,
+                project__deleted_at__isnull=True,
+                project__team__deleted_at__isnull=True,
+            )
+            .select_related("project")
+            .afirst()
         )
 
     @staticmethod
@@ -18,7 +24,10 @@ class LabelRepository:
 
     @staticmethod
     async def delete(label_id: str | uuid.UUID) -> bool:
-        label = await Label.objects.filter(pk=label_id).afirst()
+        label = await Label.objects.filter(
+            pk=label_id,
+            project__deleted_at__isnull=True,
+        ).afirst()
 
         if not label:
             return False
@@ -31,7 +40,11 @@ class LabelRepository:
         project_id: str | uuid.UUID,
     ) -> List[Label]:
         """Retrieves all labels in a project."""
-        queryset = Label.objects.filter(project_id=project_id).select_related("project")
+        queryset = Label.objects.filter(
+            project_id=project_id,
+            project__deleted_at__isnull=True,
+            project__team__deleted_at__isnull=True,
+        ).select_related("project")
 
         return [label async for label in queryset]
 
@@ -45,7 +58,10 @@ class LabelRepository:
 
         unique_ids = set(label_ids)
         count = await Label.objects.filter(
-            pk__in=unique_ids, project_id=project_id
+            pk__in=unique_ids,
+            project_id=project_id,
+            project__deleted_at__isnull=True,
+            project__team__deleted_at__isnull=True,
         ).acount()
 
         return count == len(unique_ids)

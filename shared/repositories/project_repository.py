@@ -180,6 +180,9 @@ class ProjectRepository:
         role: str = ProjectRole.CONTRIBUTOR,
     ) -> ProjectMembership:
         """Adds a member to a project."""
+        if project.deleted_at is not None:
+            return None
+
         return await ProjectMembership.objects.acreate(
             project=project,
             user=user,
@@ -256,11 +259,15 @@ class ProjectRepository:
                     project_id=project_id,
                     user_id=current_owner_id,
                     role=ProjectRole.OWNER,
+                    project__deleted_at__isnull=True,
+                    project__team__deleted_at__isnull=True,
                 ).update(role=demoted_role)
 
                 ProjectMembership.objects.filter(
                     project_id=project_id,
                     user_id=new_owner_id,
+                    project__deleted_at__isnull=True,
+                    project__team__deleted_at__isnull=True,
                 ).update(role=ProjectRole.OWNER)
 
         await _transfer_sync()
