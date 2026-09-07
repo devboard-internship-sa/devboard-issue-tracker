@@ -5,6 +5,7 @@ from asgiref.sync import sync_to_async
 from django.db import transaction
 from django.utils import timezone
 
+from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint, SprintStatus
 from tickets.models import Ticket, TicketStatus
 from users.models import User
@@ -15,7 +16,8 @@ class SprintRepository:
     async def get_by_id(sprint_id: str | uuid.UUID) -> Sprint | None:
         return (
             await Sprint.objects.filter(pk=sprint_id, deleted_at__isnull=True)
-            .select_related("project", "created_by")
+            .select_related("project")
+            .prefetch_related(get_user_with_avatar_prefetch("created_by"))
             .afirst()
         )
 
@@ -35,9 +37,11 @@ class SprintRepository:
         project_id: str | uuid.UUID, status: SprintStatus | None = None
     ) -> List[Sprint]:
         """Retrieves all sprints in a project."""
-        queryset = Sprint.objects.filter(
-            project_id=project_id, deleted_at__isnull=True
-        ).select_related("project", "created_by")
+        queryset = (
+            Sprint.objects.filter(project_id=project_id, deleted_at__isnull=True)
+            .select_related("project")
+            .prefetch_related(get_user_with_avatar_prefetch("created_by"))
+        )
 
         if status is not None:
             queryset = queryset.filter(status=status)

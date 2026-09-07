@@ -13,6 +13,7 @@ from comments.models import Comment
 from labels.models import Label
 from projects.models import Project
 from shared.repositories.registry import register_repository
+from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import SprintStatus
 from tickets.models import Ticket, TicketPriority, TicketStatus, TicketType
 from users.models import User
@@ -32,10 +33,12 @@ class TicketRepository:
             .select_related(
                 "project",
                 "sprint",
-                "assignee",
-                "created_by",
             )
-            .prefetch_related(active_labels_prefetch)
+            .prefetch_related(
+                active_labels_prefetch,
+                get_user_with_avatar_prefetch("assignee"),
+                get_user_with_avatar_prefetch("created_by"),
+            )
         )
 
     @staticmethod

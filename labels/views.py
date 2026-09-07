@@ -19,7 +19,6 @@ from shared.permissions.project_permissions import (
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
-from tickets.serializers import TicketMinimalSerializer
 
 
 class ProjectsLabelsView(AsyncAPIView):

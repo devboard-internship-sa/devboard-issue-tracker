@@ -1,7 +1,7 @@
 import uuid
 from typing import List, Optional
 
-from django.db.models import OuterRef, QuerySet, Subquery
+from django.db.models import OuterRef, Prefetch, QuerySet, Subquery
 from django.utils import timezone
 
 from attachments.models import EntityAttachment, EntityType
@@ -17,6 +17,12 @@ def with_profile_picture(queryset):
     ).values("file_id")[:1]
 
     return queryset.annotate(profile_picture=Subquery(avatar_subquery))
+
+
+def get_user_with_avatar_prefetch(relation_name: str) -> Prefetch:
+    """Creates a Prefetch object using the annotated User queryset."""
+    user_qs = with_profile_picture(User.objects.all())
+    return Prefetch(relation_name, queryset=user_qs)
 
 
 @register_repository(EntityType.USER)

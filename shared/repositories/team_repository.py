@@ -9,6 +9,7 @@ from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership
 from shared.repositories.registry import register_repository
+from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint
 from teams.models import Team, TeamMembership, TeamRole
 from tickets.models import Ticket
@@ -67,7 +68,7 @@ class TeamRepository:
                 user__deleted_at__isnull=True,
                 user__is_validated=True,
             )
-            .select_related("user")
+            .prefetch_related(get_user_with_avatar_prefetch("user"))
             .order_by("joined_at"),
         )
 

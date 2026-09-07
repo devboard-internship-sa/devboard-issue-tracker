@@ -10,6 +10,7 @@ from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership, ProjectRole
 from shared.repositories.registry import register_repository
+from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint
 from tickets.models import Ticket
 from users.models import User
@@ -77,7 +78,7 @@ class ProjectRepository:
             queryset=ProjectMembership.objects.filter(
                 user__deleted_at__isnull=True, user__is_validated=True
             )
-            .select_related("user")
+            .prefetch_related(get_user_with_avatar_prefetch("user"))
             .order_by("assigned_at"),
         )
 
