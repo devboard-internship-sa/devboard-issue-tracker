@@ -1,10 +1,32 @@
 import uuid
 from typing import List, Optional
 
-from django.utils import timezone
+from django.contrib.postgres.aggregates import ArrayAgg
+from django.contrib.postgres.fields import ArrayField
+from django.db.models import OuterRef, Subquery, UUIDField, Value
+from django.db.models.functions import Coalesce
 
 from attachments.models import EntityAttachment, EntityType
 from users.models import User
+
+
+def with_entity_attachments(queryset, entity_type: EntityType | str):
+    """Subquery that aggregates all file_id UUIDs for each entity into an array."""
+    attachments_subquery = (
+        EntityAttachment.objects.filter(
+            entity_type=entity_type,
+            entity_id=OuterRef("pk"),
+        )
+        .values("entity_id")
+        .annotate(file_ids=ArrayAgg("file_id"))
+        .values("file_ids")
+    )
+    return queryset.annotate(
+        file_ids=Coalesce(
+            Subquery(attachments_subquery),
+            Value([], output_field=ArrayField(UUIDField())),
+        )
+    )
 
 
 class EntityAttachmentRepository:
