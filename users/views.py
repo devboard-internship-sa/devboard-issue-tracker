@@ -10,6 +10,7 @@ from shared.async_views import AsyncAPIView
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
+from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
 from users.models import UserRole
@@ -41,6 +42,15 @@ class UserListView(AsyncAPIView):
     )
     async def post(self, request, format=None):
         """Admin creates a new user in Auth API and syncs to Core DB with rollback handling."""
+        if (
+            not request.user
+            or getattr(request.user, "global_role", None) != UserRole.SUPER_ADMIN
+        ):
+            return Response(
+                {"detail": "You do not have permission to perform this action."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = AdminCreateUserSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -106,7 +116,17 @@ class UserView(AsyncAPIView):
             return Response(
                 {"message": "User not found"}, status=status.HTTP_404_NOT_FOUND
             )
-        serializer = UserDetailSerializer(user)
+
+        is_self = str(request.user.id) == str(user_id)
+        is_superadmin = (
+            getattr(request.user, "global_role", None) == UserRole.SUPER_ADMIN
+        )
+
+        if is_self or is_superadmin:
+            serializer = UserDetailSerializer(user)
+        else:
+            serializer = UserListSerializer(user)
+
         return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -206,11 +226,20 @@ class UserView(AsyncAPIView):
         if auth_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
             return Response(auth_data, status=auth_status)
 
-        await ServiceClient.delete(
+        notif_data, notif_status = await ServiceClient.delete(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/users/{user_id}/notifications",
             headers=headers,
         )
+
+        if notif_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+            logger.warning(
+                "Failed to delete notifications in integrations service for user_id %s. "
+                "Status %s, response: %s",
+                user_id,
+                notif_status,
+                notif_data,
+            )
 
         await TeamRepository.cleanup_user_memberships(str(user_id))
         await ProjectRepository.cleanup_user_memberships(str(user_id))

@@ -16,6 +16,7 @@ from shared.permissions.team_permissions import (
 )
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
+from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
 from teams.serializers import (
     TeamCreateSerializer,
@@ -130,12 +131,21 @@ class SingleTeamView(AsyncAPIView):
             internal_headers = {
                 "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
             }
-            await ServiceClient.post(
+            cleanup_data, cleanup_status = await ServiceClient.post(
                 settings.DEVBOARD_INTEGRATIONS_URL,
                 "/api/internal/projects/cleanup",
                 data={"project_ids": active_project_ids},
                 headers=internal_headers,
             )
+
+            if cleanup_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+                logger.warning(
+                    "Integrations cleanup returned non-success status %s for team_id %s, project_ids %s: %s",
+                    cleanup_status,
+                    team_id,
+                    active_project_ids,
+                    cleanup_data,
+                )
 
         deleted = await TeamRepository.soft_delete_team(team_id=team_id)
 
@@ -268,6 +278,6 @@ class TransferOwnershipView(AsyncAPIView):
         )
 
         return Response(
-            {"message": "Team owner role transfered successfully"},
+            {"message": "Team owner role transferred successfully"},
             status=status.HTTP_200_OK,
         )

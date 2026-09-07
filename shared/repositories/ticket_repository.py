@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from attachments.models import EntityType
 from comments.models import Comment
@@ -24,7 +25,7 @@ class TicketRepository:
         """Base queryset that prefetches relations"""
         active_labels_prefetch = Prefetch(
             "labels",
-            queryset=Label.objects.filter().order_by("name"),
+            queryset=Label.objects.order_by("name"),
         )
         return (
             Ticket.objects.filter(deleted_at__isnull=True)
@@ -167,6 +168,9 @@ class TicketRepository:
                     .filter(pk=ticket_id, deleted_at__isnull=True)
                     .first()
                 )
+
+                if not ticket:
+                    raise NotFound(detail=f"Ticket with id {ticket_id} not found.")
 
                 for attr, val in payload.items():
                     setattr(ticket, attr, val)

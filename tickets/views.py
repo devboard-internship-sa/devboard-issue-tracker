@@ -1,7 +1,6 @@
 from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
@@ -14,10 +13,11 @@ from shared.permissions.project_permissions import (
 )
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
-from tickets.models import TicketPriority, TicketStatus, TicketType
+from tickets.models import TicketType
 from tickets.serializers import (
     TicketBulkUpdateSerializer,
     TicketCreateUpdateSerializer,
+    TicketListQuerySerializer,
     TicketListSerializer,
     TicketMinimalSerializer,
 )
@@ -62,64 +62,24 @@ class ProjectTicketsView(AsyncAPIView):
         )
 
     @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                name="type",
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-                required=False,
-                enum=TicketType.values,
-            ),
-            OpenApiParameter(
-                name="status",
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-                required=False,
-                enum=TicketStatus.values,
-            ),
-            OpenApiParameter(
-                name="priority",
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-                required=False,
-                enum=TicketPriority.values,
-            ),
-            OpenApiParameter(
-                name="assignee_id",
-                type=OpenApiTypes.UUID,
-                location=OpenApiParameter.QUERY,
-                required=False,
-            ),
-            OpenApiParameter(
-                name="sprint_id",
-                type=OpenApiTypes.UUID,
-                location=OpenApiParameter.QUERY,
-                required=False,
-            ),
-            OpenApiParameter(
-                name="parent_id",
-                type=OpenApiTypes.UUID,
-                location=OpenApiParameter.QUERY,
-                required=False,
-            ),
-        ],
+        parameters=[TicketListQuerySerializer],
         responses={200: TicketListSerializer(many=True)},
     )
     async def get(self, request, project_id, format=None):
         """List all tickets in a project, optionally filtered by type,
         status, priority, assignee, parent, or sprint."""
 
-        data = request.query_params.dict()
-        try:
-            tickets = await TicketService.list_filtered_tickets(
-                project_id=project_id, data=data
-            )
-        except ValidationError as e:
-            error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
-            return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
+        serializer = TicketListQuerySerializer(data=request.query_params)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer = TicketListSerializer(tickets, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+        tickets = await TicketService.list_filtered_tickets(
+            project_id=project_id,
+            filters=serializer.validated_data,
+        )
+
+        response_serializer = TicketListSerializer(tickets, many=True)
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
         request=TicketBulkUpdateSerializer,

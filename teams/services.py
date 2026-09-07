@@ -199,4 +199,4 @@ class TeamService:
         )
 
         if not updated:
-            raise ValidationError({"message": "Could update user role."})
+            raise ValidationError({"message": "Could not update user role."})

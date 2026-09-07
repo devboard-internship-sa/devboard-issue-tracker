@@ -41,7 +41,7 @@ class FileReadSerializer(serializers.Serializer):
     )
     file_size_bytes = serializers.IntegerField(allow_null=True, required=False)
     status = serializers.ChoiceField(choices=["pending", "completed", "failed"])
-    entity_type = serializers.CharField(max_length=50)
+    entity_type = serializers.CharField(max_length=20)
     entity_id = serializers.UUIDField()
     uploader_id = serializers.UUIDField()
     metadata = serializers.DictField(default=dict)

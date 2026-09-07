@@ -42,7 +42,8 @@ class TeamMemberUpdateRoleSerializer(serializers.Serializer):
     """Allows changing a member's role (admin/member)."""
 
     role = serializers.ChoiceField(
-        choices=[TeamRole.ADMIN, TeamRole.MEMBER], default=TeamRole.ADMIN
+        choices=[TeamRole.ADMIN, TeamRole.MEMBER],
+        required=True,
     )
 
 

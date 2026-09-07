@@ -61,7 +61,7 @@ urlpatterns = [
         name="project-inbound-webhook-list-create",
     ),
     path(
-        "projects/<uuid:project_id>/webhooks/inbound/<uuid:webhook_id>",
+        "projects/<uuid:project_id>/webhooks/inbound/<uuid:webhook_id>/",
         InboundWebhookProxyView.as_view(),
         name="project-inbound-webhook",
     ),

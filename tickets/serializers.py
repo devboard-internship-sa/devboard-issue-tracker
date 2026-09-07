@@ -3,7 +3,7 @@ from rest_framework import serializers
 from labels.serializers import LabelMinimalSerializer
 from projects.serializers import ProjectShortInfoSerializer
 from sprints.serializers import SprintMinimalSerializer
-from tickets.models import Ticket, TicketStatus, TicketType
+from tickets.models import Ticket, TicketPriority, TicketStatus, TicketType
 from users.serializers import UserMinimalSerializer
 
 
@@ -111,9 +111,29 @@ class TicketBulkUpdateSerializer(serializers.Serializer):
     ticket_ids = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
     status = serializers.ChoiceField(
         choices=TicketStatus.choices,
-        default=TicketStatus.TO_DO,
         required=False,
         allow_null=True,
     )
     sprint_id = serializers.UUIDField(required=False, allow_null=True)
     assignee_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class TicketListQuerySerializer(serializers.Serializer):
+    type = serializers.ChoiceField(
+        choices=TicketType.choices,
+        required=False,
+        allow_null=True,
+    )
+    status = serializers.ChoiceField(
+        choices=TicketStatus.choices,
+        required=False,
+        allow_null=True,
+    )
+    priority = serializers.ChoiceField(
+        choices=TicketPriority.choices,
+        required=False,
+        allow_null=True,
+    )
+    assignee_id = serializers.UUIDField(required=False, allow_null=True)
+    sprint_id = serializers.UUIDField(required=False, allow_null=True)
+    parent_id = serializers.UUIDField(required=False, allow_null=True)

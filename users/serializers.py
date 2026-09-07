@@ -78,12 +78,23 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
 
 class UserListSerializer(serializers.ModelSerializer):
+    profile_picture = serializers.UUIDField(allow_null=True, required=False)
+
     class Meta:
         model = User
-        fields = ["id", "username", "first_name", "last_name", "email"]
+        fields = [
+            "id",
+            "username",
+            "first_name",
+            "last_name",
+            "email",
+            "profile_picture",
+        ]
 
 
 class UserDetailSerializer(serializers.ModelSerializer):
+    profile_picture = serializers.UUIDField(allow_null=True, required=False)
+
     class Meta:
         model = User
         fields = [
@@ -92,6 +103,7 @@ class UserDetailSerializer(serializers.ModelSerializer):
             "username",
             "first_name",
             "last_name",
+            "profile_picture",
             "phone_number",
             "discord_id",
             "slack_id",
@@ -101,6 +113,12 @@ class UserDetailSerializer(serializers.ModelSerializer):
 class UserMinimalSerializer(serializers.ModelSerializer):
     """Used inside team membership endpoints."""
 
+    profile_picture = serializers.UUIDField(
+        default=None,
+        allow_null=True,
+        required=False,
+    )
+
     class Meta:
         model = User
         fields = [
@@ -109,6 +127,7 @@ class UserMinimalSerializer(serializers.ModelSerializer):
             "username",
             "first_name",
             "last_name",
+            "profile_picture",
             "deleted_at",
         ]
         read_only_fields = fields

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from users.models import username_validator
+from users.models import UserRole, username_validator
 from users.serializers import validate_digits_only
 
 # --- Auth Request Serializers ---
@@ -20,8 +20,6 @@ class AuthRegisterSerializer(serializers.Serializer):
     phone_number = serializers.CharField(
         max_length=15,
         required=True,
-        allow_blank=True,
-        allow_null=True,
         validators=[validate_digits_only],
     )
 
@@ -34,7 +32,9 @@ class AuthLoginSerializer(serializers.Serializer):
 class AuthCreateSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(min_length=8, write_only=True)
-    global_role = serializers.CharField(default="STANDARD")
+    global_role = serializers.ChoiceField(
+        choices=UserRole.choices, default=UserRole.STANDARD
+    )
 
 
 class RefreshRequestSerializer(serializers.Serializer):

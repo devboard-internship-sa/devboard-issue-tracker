@@ -29,6 +29,7 @@ from shared.permissions.project_permissions import (
 from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
+from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
 
 
@@ -173,13 +174,27 @@ class SingleProjectView(AsyncAPIView):
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
 
-        await ServiceClient.post(
+        cleanup_data, cleanup_status = await ServiceClient.post(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/internal/projects/{project_id}/cleanup",
             headers=internal_headers,
         )
 
-        await ProjectRepository.soft_delete_project(project_id=project_id)
+        if cleanup_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+            logger.warning(
+                "Integrations cleanup returned non-success status %s for project_id %s: %s",
+                cleanup_status,
+                project_id,
+                cleanup_data,
+            )
+
+        deleted = await ProjectRepository.soft_delete_project(project_id=project_id)
+
+        if not deleted:
+            return Response(
+                {"message": "Could not delete the project."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         return Response(
             {"message": "Project deleted successfully"},

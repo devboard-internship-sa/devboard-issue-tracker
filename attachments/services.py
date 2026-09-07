@@ -31,7 +31,7 @@ class EntityAttachmentService:
             action=AttachmentAction.UPLOAD,
         )
 
-        payload = validated_data
+        payload = validated_data.copy()
         payload["entity_id"] = str(payload["entity_id"])
         payload["entity_type"] = str(payload["entity_type"])
         payload["uploader_id"] = str(user.id)
@@ -250,6 +250,10 @@ class EntityAttachmentService:
 
         if status_code == status.HTTP_307_TEMPORARY_REDIRECT:
             redirect_url = headers.get("location") or headers.get("Location")
+            if not redirect_url:
+                return {
+                    "detail": "Upstream files service returned a redirect without a Location header."
+                }, status.HTTP_502_BAD_GATEWAY
             return redirect_url, status_code
 
         return response_data, status_code
