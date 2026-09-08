@@ -12,6 +12,7 @@ from shared.repositories.comment_repository import CommentRepository
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.sprint_repository import SprintRepository
 from shared.repositories.ticket_repository import TicketRepository
+from users.models import UserRole
 
 
 class HasProjectPermission(BasePermission):
@@ -46,6 +47,12 @@ class HasProjectPermission(BasePermission):
         return None
 
     def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+
+        if getattr(request.user, "global_role", None) == UserRole.SUPER_ADMIN:
+            return True
+        
         project_id = async_to_sync(self._resolve_project_id)(view)
         if not project_id:
             return False

@@ -57,14 +57,24 @@ class TeamListSerializer(serializers.ModelSerializer):
 
 
 class TeamDetailSerializer(serializers.ModelSerializer):
-    """Detailed info about a single team with member count."""
+    """Detailed info about a single team with member count and attachments."""
 
     created_by = UserMinimalSerializer(read_only=True)
     member_count = serializers.SerializerMethodField()
+    file_ids = serializers.ListField(
+        child=serializers.UUIDField(), read_only=True, default=list
+    )
 
     class Meta:
         model = Team
-        fields = ["id", "name", "created_by", "created_at", "member_count"]
+        fields = [
+            "id",
+            "name",
+            "created_by",
+            "created_at",
+            "member_count",
+            "file_ids",
+        ]
         read_only_fields = fields
 
     @extend_schema_field(serializers.IntegerField())

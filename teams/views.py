@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from attachments.services import EntityAttachmentService
 from authentication.serializers import PasswordResetResponseSerializer
 from devboard_issue_tracker.config import settings
 from shared.async_views import AsyncAPIView
@@ -84,7 +85,7 @@ class SingleTeamView(AsyncAPIView):
     )
     async def get(self, request, team_id, format=None):
         """Retrieve a team by ID"""
-        team = await TeamRepository.get_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id, with_attachments=True)
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
@@ -147,17 +148,19 @@ class SingleTeamView(AsyncAPIView):
                     cleanup_data,
                 )
 
-        deleted = await TeamRepository.soft_delete_team(team_id=team_id)
+        deleted, file_ids = await TeamRepository.soft_delete_team(team_id=team_id)
 
-        if deleted:
+        if not deleted:
             return Response(
-                {"message": "Team and associated projects deleted successfully"},
-                status=status.HTTP_200_OK,
+                {"message": "Could not delete the team."},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
+        await EntityAttachmentService.bulk_delete_files(file_ids)
+
         return Response(
-            {"message": "Could not delete the team."},
-            status=status.HTTP_400_BAD_REQUEST,
+            {"message": "Team and associated projects deleted successfully"},
+            status=status.HTTP_200_OK,
         )
 
 

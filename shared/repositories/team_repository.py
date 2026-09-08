@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from asgiref.sync import sync_to_async
 from django.db import models, transaction
@@ -6,12 +6,15 @@ from django.db.models import Count, Prefetch
 from django.utils import timezone
 
 from attachments.models import EntityType
-from comments.models import Comment
 from projects.models import Project, ProjectMembership
+from shared.repositories.attachment_repository import (
+    EntityAttachmentRepository,
+    with_entity_attachments,
+)
+from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.registry import register_repository
-from sprints.models import Sprint
+from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from teams.models import Team, TeamMembership, TeamRole
-from tickets.models import Ticket
 from users.models import User
 
 
@@ -38,22 +41,29 @@ class TeamRepository:
         return teams
 
     @staticmethod
-    async def get_by_id(team_id: str) -> Optional[Team]:
-        return await (
-            Team.objects.filter(id=team_id, deleted_at__isnull=True)
-            .select_related("created_by")
-            .annotate(
-                member_count=Count(
-                    "memberships",
-                    filter=models.Q(
-                        memberships__user__deleted_at__isnull=True,
-                        memberships__user__is_validated=True,
-                    ),
-                    distinct=True,
-                )
+    async def get_by_id(team_id: str, with_attachments: bool = False) -> Optional[Team]:
+        """
+        Retrieves a single team by ID.
+        Optionally attaches file_ids when with_attachments=True.
+        """
+        queryset = Team.objects.filter(
+            id=team_id, deleted_at__isnull=True
+        ).select_related("created_by")
+
+        if with_attachments:
+            queryset = with_entity_attachments(queryset, EntityType.TEAM)
+
+        queryset = queryset.annotate(
+            member_count=Count(
+                "memberships",
+                filter=models.Q(
+                    memberships__user__deleted_at__isnull=True,
+                    memberships__user__is_validated=True,
+                ),
+                distinct=True,
             )
-            .afirst()
         )
+        return await queryset.afirst()
 
     @staticmethod
     async def get_team_and_team_members(team_id: str) -> Optional[Team]:
@@ -67,7 +77,7 @@ class TeamRepository:
                 user__deleted_at__isnull=True,
                 user__is_validated=True,
             )
-            .select_related("user")
+            .prefetch_related(get_user_with_avatar_prefetch("user"))
             .order_by("joined_at"),
         )
 
@@ -108,43 +118,44 @@ class TeamRepository:
         return await _create_team_sync()
 
     @staticmethod
-    async def soft_delete_team(team_id: str) -> bool:
+    async def soft_delete_team(team_id: str) -> Tuple[bool, List[str]]:
         """Atomically soft-deletes a team and cascades to all its active
-        projects, sprints, tickets and comments."""
+        projects, sprints, tickets and comments. Hard-deletes local EntityAttachment
+        rows for the team, project, tickets and comments"""
 
         now = timezone.now()
 
         @sync_to_async
-        def _cascade_soft_delete_team() -> bool:
+        def _cascade_soft_delete_team() -> Tuple[bool, List[str]]:
             with transaction.atomic():
                 team = Team.objects.filter(id=team_id, deleted_at__isnull=True).first()
                 if not team:
-                    return False
+                    return False, []
 
                 team.deleted_at = now
                 team.save(update_fields=["deleted_at"])
 
-                active_projects = Project.objects.filter(
-                    team_id=team_id, deleted_at__isnull=True
+                # Gather all active projects for this team and soft delete them
+                project_ids = list(
+                    Project.objects.filter(
+                        team_id=team_id, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
                 )
 
-                Comment.objects.filter(
-                    ticket__project__in=active_projects,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now, updated_at=now)
+                if project_ids:
+                    Project.objects.filter(id__in=project_ids).update(deleted_at=now)
 
-                Ticket.objects.filter(
-                    project__in=active_projects,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now, updated_at=now)
+                # Delete team attachment + all child project contents
+                team_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.TEAM, [team_id]
+                    )
+                )
+                project_file_ids = ProjectRepository._soft_delete_projects_content(
+                    project_ids, now
+                )
 
-                Sprint.objects.filter(
-                    project__in=active_projects,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now)
-
-                active_projects.update(deleted_at=now)
-                return True
+                return True, team_file_ids + project_file_ids
 
         return await _cascade_soft_delete_team()
 

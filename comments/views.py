@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from attachments.services import EntityAttachmentService
 from comments.serializers import CommentCreateUpdateSerializer, CommentListSerializer
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
@@ -127,11 +128,20 @@ class CommentsView(AsyncAPIView):
             request, self
         )
 
-        if comment.author_id != request.user.id and not has_mod_permission:
+        if str(comment.author_id) != str(request.user.id) and not has_mod_permission:
             return Response(
                 {"message": "You do not have permission to delete this comment"},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        await CommentRepository.soft_delete(comment_id=comment_id)
+        deleted, file_ids = await CommentRepository.soft_delete(comment_id=comment_id)
+
+        if not deleted:
+            return Response(
+                {"message": "Could not delete the comment."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        await EntityAttachmentService.bulk_delete_files(file_ids)
+
         return Response(status=status.HTTP_204_NO_CONTENT)

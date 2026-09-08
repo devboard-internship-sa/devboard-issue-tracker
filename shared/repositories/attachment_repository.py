@@ -1,10 +1,32 @@
 import uuid
 from typing import List, Optional
 
-from django.utils import timezone
+from django.contrib.postgres.aggregates import ArrayAgg
+from django.contrib.postgres.fields import ArrayField
+from django.db.models import OuterRef, Subquery, UUIDField, Value
+from django.db.models.functions import Coalesce
 
 from attachments.models import EntityAttachment, EntityType
 from users.models import User
+
+
+def with_entity_attachments(queryset, entity_type: EntityType | str):
+    """Subquery that aggregates all file_id UUIDs for each entity into an array."""
+    attachments_subquery = (
+        EntityAttachment.objects.filter(
+            entity_type=entity_type,
+            entity_id=OuterRef("pk"),
+        )
+        .values("entity_id")
+        .annotate(file_ids=ArrayAgg("file_id"))
+        .values("file_ids")
+    )
+    return queryset.annotate(
+        file_ids=Coalesce(
+            Subquery(attachments_subquery),
+            Value([], output_field=ArrayField(UUIDField())),
+        )
+    )
 
 
 class EntityAttachmentRepository:
@@ -55,3 +77,37 @@ class EntityAttachmentRepository:
         return [
             file async for file in EntityAttachment.objects.filter(file_id__in=file_ids)
         ]
+
+    @staticmethod
+    def delete_attachments_for_entities(
+        entity_type: EntityType, entity_ids: List[uuid.UUID]
+    ) -> List[str]:
+        """Hard-deletes local EntityAttachment rows for a given entity type and returns their file_ids."""
+        if not entity_ids:
+            return []
+
+        files = EntityAttachment.objects.filter(
+            entity_type=entity_type, entity_id__in=entity_ids
+        )
+
+        file_ids = [str(fid) for fid in files.values_list("file_id", flat=True)]
+
+        if file_ids:
+            files.delete()
+
+        return file_ids
+
+    @staticmethod
+    def delete_attachments_for_entity_map(
+        entity_map: dict[EntityType, List[uuid.UUID | str]],
+    ) -> List[str]:
+        """Hard-deletes local EntityAttachment rows across multiple entity types at once."""
+        all_file_ids = []
+        for entity_type, entity_ids in entity_map.items():
+            if entity_ids:
+                all_file_ids.extend(
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        entity_type, entity_ids
+                    )
+                )
+        return all_file_ids

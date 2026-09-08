@@ -1,5 +1,5 @@
 import uuid
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from asgiref.sync import sync_to_async
 from django.db import transaction
@@ -9,7 +9,12 @@ from django.utils import timezone
 from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership, ProjectRole
+from shared.repositories.attachment_repository import (
+    EntityAttachmentRepository,
+    with_entity_attachments,
+)
 from shared.repositories.registry import register_repository
+from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint
 from tickets.models import Ticket
 from users.models import User
@@ -55,16 +60,19 @@ class ProjectRepository:
         return [project async for project in queryset]
 
     @staticmethod
-    async def get_by_id(project_id: str) -> Optional[Project]:
-        return await (
-            Project.objects.filter(
-                id=project_id,
-                deleted_at__isnull=True,
-                team__deleted_at__isnull=True,
-            )
-            .select_related("created_by", "team")
-            .afirst()
-        )
+    async def get_by_id(
+        project_id: str, with_attachments: bool = False
+    ) -> Optional[Project]:
+        queryset = Project.objects.filter(
+            id=project_id,
+            deleted_at__isnull=True,
+            team__deleted_at__isnull=True,
+        ).select_related("created_by", "team")
+
+        if with_attachments:
+            queryset = with_entity_attachments(queryset, EntityType.PROJECT)
+
+        return await queryset.afirst()
 
     @staticmethod
     async def get_project_and_project_members(project_id: str) -> Optional[Project]:
@@ -77,7 +85,7 @@ class ProjectRepository:
             queryset=ProjectMembership.objects.filter(
                 user__deleted_at__isnull=True, user__is_validated=True
             )
-            .select_related("user")
+            .prefetch_related(get_user_with_avatar_prefetch("user"))
             .order_by("assigned_at"),
         )
 
@@ -135,41 +143,79 @@ class ProjectRepository:
         return await _create_project_sync()
 
     @staticmethod
-    async def soft_delete_project(project_id: str | uuid.UUID) -> bool:
+    def _soft_delete_projects_content(
+        project_ids: List[uuid.UUID | str], now
+    ) -> List[str]:
+        """Soft-deletes sprints, tickets, and comments for given project IDs and returns deleted file IDs."""
+        if not project_ids:
+            return []
+
+        # Gather ticket and comment IDs for this projects
+        ticket_ids = list(
+            Ticket.objects.filter(
+                project_id__in=project_ids, deleted_at__isnull=True
+            ).values_list("id", flat=True)
+        )
+
+        comment_ids = []
+        if ticket_ids:
+            comment_ids = list(
+                Comment.objects.filter(
+                    ticket_id__in=ticket_ids, deleted_at__isnull=True
+                ).values_list("id", flat=True)
+            )
+
+        # Soft delete comments, tickets and sprints
+        if comment_ids:
+            Comment.objects.filter(id__in=comment_ids).update(
+                deleted_at=now, updated_at=now
+            )
+
+        if ticket_ids:
+            Ticket.objects.filter(id__in=ticket_ids).update(
+                deleted_at=now, updated_at=now
+            )
+
+        Sprint.objects.filter(
+            project_id__in=project_ids, deleted_at__isnull=True
+        ).update(deleted_at=now)
+
+        # Hard delete local attachments for project, tickets, comments
+        return EntityAttachmentRepository.delete_attachments_for_entity_map(
+            {
+                EntityType.PROJECT: project_ids,
+                EntityType.TICKET: ticket_ids,
+                EntityType.COMMENT: comment_ids,
+            }
+        )
+
+    @staticmethod
+    async def soft_delete_project(
+        project_id: str | uuid.UUID,
+    ) -> Tuple[bool, List[str]]:
         """
-        Atomically soft-deletes a project and cascades
-        to all its active tickets, comments and sprints.
+        Atomically soft-deletes a project and cascades to all its active tickets,
+        comments and sprints. Hard-deletes local EntityAttachment rows for the
+        project, tickets and comments
         """
         now = timezone.now()
 
         @sync_to_async
-        def _cascade_soft_delete_project() -> bool:
+        def _cascade_soft_delete_project() -> Tuple[bool, List[str]]:
             with transaction.atomic():
                 project = Project.objects.filter(
                     id=project_id, deleted_at__isnull=True
                 ).first()
                 if not project:
-                    return False
+                    return False, []
 
                 project.deleted_at = now
                 project.save(update_fields=["deleted_at"])
 
-                Comment.objects.filter(
-                    ticket__project_id=project_id,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now, updated_at=now)
-
-                Ticket.objects.filter(
-                    project_id=project_id,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now, updated_at=now)
-
-                Sprint.objects.filter(
-                    project_id=project_id,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now)
-
-                return True
+                file_ids = ProjectRepository._soft_delete_projects_content(
+                    [project_id], now
+                )
+            return True, file_ids
 
         return await _cascade_soft_delete_project()
 

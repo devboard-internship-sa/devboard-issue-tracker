@@ -20,6 +20,9 @@ class CommentCreateUpdateSerializer(serializers.ModelSerializer):
 
 class CommentListSerializer(serializers.ModelSerializer):
     author = UserMinimalSerializer(read_only=True)
+    file_ids = serializers.ListField(
+        child=serializers.UUIDField(), read_only=True, default=list
+    )
 
     class Meta:
         model = Comment
@@ -28,6 +31,7 @@ class CommentListSerializer(serializers.ModelSerializer):
             "ticket_id",
             "author",
             "content",
+            "file_ids",
             "created_at",
             "updated_at",
         ]
