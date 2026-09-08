@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from asgiref.sync import sync_to_async
 from django.db import models, transaction
@@ -8,7 +8,10 @@ from django.utils import timezone
 from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership
-from shared.repositories.attachment_repository import with_entity_attachments
+from shared.repositories.attachment_repository import (
+    EntityAttachmentRepository,
+    with_entity_attachments,
+)
 from shared.repositories.registry import register_repository
 from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint
@@ -117,43 +120,94 @@ class TeamRepository:
         return await _create_team_sync()
 
     @staticmethod
-    async def soft_delete_team(team_id: str) -> bool:
+    async def soft_delete_team(team_id: str) -> Tuple[bool, List[str]]:
         """Atomically soft-deletes a team and cascades to all its active
-        projects, sprints, tickets and comments."""
+        projects, sprints, tickets and comments. Hard-deletes local EntityAttachment
+        rows for the team, project, tickets and comments"""
 
         now = timezone.now()
 
         @sync_to_async
-        def _cascade_soft_delete_team() -> bool:
+        def _cascade_soft_delete_team() -> Tuple[bool, List[str]]:
             with transaction.atomic():
                 team = Team.objects.filter(id=team_id, deleted_at__isnull=True).first()
                 if not team:
-                    return False
+                    return False, []
 
                 team.deleted_at = now
                 team.save(update_fields=["deleted_at"])
 
-                active_projects = Project.objects.filter(
-                    team_id=team_id, deleted_at__isnull=True
+                # Gather all active projects, tickets and comments IDS belonging to this team
+                project_ids = list(
+                    Project.objects.filter(
+                        team_id=team_id, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
                 )
 
-                Comment.objects.filter(
-                    ticket__project__in=active_projects,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now, updated_at=now)
+                ticket_ids = []
+                if project_ids:
+                    ticket_ids = list(
+                        Ticket.objects.filter(
+                            project_id__in=project_ids, deleted_at__isnull=True
+                        ).values_list("id", flat=True)
+                    )
 
-                Ticket.objects.filter(
-                    project__in=active_projects,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now, updated_at=now)
+                comment_ids = []
+                if ticket_ids:
+                    comment_ids = list(
+                        Comment.objects.filter(
+                            ticket_id__in=ticket_ids, deleted_at__isnull=True
+                        ).values_list("id", flat=True)
+                    )
 
-                Sprint.objects.filter(
-                    project__in=active_projects,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now)
+                # Soft delete projects, spints, tickets, comments
+                if project_ids:
+                    Project.objects.filter(id__in=project_ids).update(deleted_at=now)
+                    Sprint.objects.filter(
+                        project_id__in=project_ids,
+                        deleted_at__isnull=True,
+                    ).update(deleted_at=now)
 
-                active_projects.update(deleted_at=now)
-                return True
+                if comment_ids:
+                    Comment.objects.filter(id__in=comment_ids).update(
+                        deleted_at=now, updated_at=now
+                    )
+
+                if ticket_ids:
+                    Ticket.objects.filter(id__in=ticket_ids).update(
+                        deleted_at=now, updated_at=now
+                    )
+
+                # Hard delete local attachments for team, project, sprint, tickets and comments
+
+                team_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.TEAM, [team_id]
+                    )
+                )
+                project_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.PROJECT, project_ids
+                    )
+                )
+                ticket_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.TICKET, ticket_ids
+                    )
+                )
+                comment_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.COMMENT, comment_ids
+                    )
+                )
+
+                all_file_ids = (
+                    team_file_ids
+                    + project_file_ids
+                    + ticket_file_ids
+                    + comment_file_ids
+                )
+                return True, all_file_ids
 
         return await _cascade_soft_delete_team()
 
