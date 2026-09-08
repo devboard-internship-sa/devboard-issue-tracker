@@ -306,21 +306,41 @@ class EntityAttachmentService:
 
     @staticmethod
     async def bulk_delete_files(file_ids: List[str]) -> None:
-        if file_ids:
-            internal_headers = {
-                "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-            }
-            cleanup_data, cleanup_status = await ServiceClient.post(
-                settings.DEVBOARD_FILES_URL,
-                "/api/internal/files/bulk-delete",
-                data={"file_ids": file_ids},
-                headers=internal_headers,
-            )
+        """Splits file IDs into chunks of 100 and sends bulk-delete requests."""
+        if not file_ids:
+            return
 
-            if cleanup_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+        chunk_size = 100
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
+        for i in range(0, len(file_ids), chunk_size):
+            chunk = file_ids[i : i + chunk_size]
+
+            try:
+                cleanup_data, cleanup_status = await ServiceClient.post(
+                    settings.DEVBOARD_FILES_URL,
+                    "/api/internal/files/bulk-delete",
+                    data={"file_ids": chunk},
+                    headers=internal_headers,
+                )
+
+                if cleanup_status not in (
+                    status.HTTP_200_OK,
+                    status.HTTP_204_NO_CONTENT,
+                ):
+                    logger.warning(
+                        "Files cleanup returned non-success status %s for file_ids %s: %s",
+                        cleanup_status,
+                        chunk,
+                        cleanup_data,
+                    )
+
+            except Exception as e:
                 logger.warning(
-                    "Files cleanup returned non-success status %s for file_ids %s: %s",
-                    cleanup_status,
-                    file_ids,
-                    cleanup_data,
+                    "Failed to reach Files service for chunk [%s:%s]: %s",
+                    i,
+                    i + chunk_size,
+                    str(e),
                 )

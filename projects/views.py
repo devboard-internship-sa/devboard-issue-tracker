@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from attachments.services import EntityAttachmentService
 from authentication.serializers import PasswordResetResponseSerializer
 from devboard_issue_tracker.config import settings
 from projects.serializers import (
@@ -164,7 +165,7 @@ class SingleProjectView(AsyncAPIView):
         responses={200: dict},
     )
     async def delete(self, request, project_id, format=None):
-        """Delete a project"""
+        """Delete a project and cleanup attachments & integrations."""
         project = await ProjectRepository.get_project_and_project_members(project_id)
         if not project:
             return Response(
@@ -189,13 +190,19 @@ class SingleProjectView(AsyncAPIView):
                 cleanup_data,
             )
 
-        deleted = await ProjectRepository.soft_delete_project(project_id=project_id)
+        deleted, file_ids = await ProjectRepository.soft_delete_project(
+            project_id=project_id
+        )
 
         if not deleted:
             return Response(
                 {"message": "Could not delete the project."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        await EntityAttachmentService.bulk_delete_files(
+            file_ids,
+        )
 
         return Response(
             {"message": "Project deleted successfully"},
