@@ -60,6 +60,20 @@ class TicketRepository:
         return await queryset.filter(pk=ticket_id).afirst()
 
     @staticmethod
+    async def get_ticket_key(ticket_id: str | uuid.UUID) -> str:
+        """Fetches only the formatted ticket key (e.g. 'OR-104')"""
+        data = (
+            await Ticket.objects.filter(id=ticket_id, deleted_at__isnull=True)
+            .values("project__key", "number")
+            .afirst()
+        )
+
+        if not data:
+            return None
+
+        return f"{data['project__key']}-{data['number']}"
+
+    @staticmethod
     async def get_filtered_tickets(
         project_id: str | uuid.UUID,
         type: Optional[TicketType] = None,

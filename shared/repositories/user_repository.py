@@ -69,14 +69,28 @@ class UserRepository:
             return None
 
     @staticmethod
-    async def get_users_by_usernames(usernames: List[str]) -> List[User]:
-        """Bulk fetch active users matching a list of usernames (used for @mention resolution)."""
+    async def get_user_ids_by_usernames_from_project(
+        usernames: List[str], project_id: uuid.UUID
+    ) -> List[uuid.UUID]:
+        """
+        Bulk fetches active, validated User IDs matching a list of usernames
+        who are either members of the specified project.
+        """
         if not usernames:
             return []
-        queryset = User.objects.filter(
-            username__in=usernames, deleted_at__isnull=True, is_validated=True
+
+        queryset = (
+            User.objects.filter(
+                username__in=usernames,
+                deleted_at__isnull=True,
+                is_validated=True,
+                project_memberships__project_id=project_id,
+            )
+            .values_list("id", flat=True)
+            .distinct()
         )
-        return [user async for user in queryset]
+
+        return [user_id async for user_id in queryset]
 
     @staticmethod
     async def exists_by_username(
