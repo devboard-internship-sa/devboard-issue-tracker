@@ -58,6 +58,10 @@ class TicketMinimalSerializer(serializers.ModelSerializer):
     assignee = UserMinimalSerializer(read_only=True)
     labels = LabelMinimalSerializer(many=True, read_only=True)
 
+    file_ids = serializers.ListField(
+        child=serializers.UUIDField(), read_only=True, default=list
+    )
+
     class Meta:
         model = Ticket
         fields = [
@@ -72,6 +76,7 @@ class TicketMinimalSerializer(serializers.ModelSerializer):
             "labels",
             "assignee",
             "parent_id",
+            "file_ids",
         ]
         read_only_fields = fields
 
@@ -82,6 +87,9 @@ class TicketListSerializer(serializers.ModelSerializer):
     labels = LabelMinimalSerializer(many=True, read_only=True)
     assignee = UserMinimalSerializer(read_only=True)
     created_by = UserMinimalSerializer(read_only=True)
+    file_ids = serializers.ListField(
+        child=serializers.UUIDField(), read_only=True, default=list
+    )
 
     class Meta:
         model = Ticket
@@ -100,6 +108,7 @@ class TicketListSerializer(serializers.ModelSerializer):
             "assignee",
             "created_by",
             "parent",
+            "file_ids",
             "updated_at",
             "closed_at",
         ]

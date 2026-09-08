@@ -12,6 +12,7 @@ from attachments.models import EntityType
 from comments.models import Comment
 from labels.models import Label
 from projects.models import Project
+from shared.repositories.attachment_repository import with_entity_attachments
 from shared.repositories.registry import register_repository
 from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import SprintStatus
@@ -28,7 +29,7 @@ class TicketRepository:
             "labels",
             queryset=Label.objects.order_by("name"),
         )
-        return (
+        qs = (
             Ticket.objects.filter(deleted_at__isnull=True)
             .select_related(
                 "project",
@@ -40,6 +41,8 @@ class TicketRepository:
                 get_user_with_avatar_prefetch("created_by"),
             )
         )
+
+        return with_entity_attachments(qs, entity_type=EntityType.TICKET)
 
     @staticmethod
     async def get_by_id(

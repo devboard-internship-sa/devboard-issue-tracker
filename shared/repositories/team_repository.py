@@ -8,6 +8,7 @@ from django.utils import timezone
 from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership
+from shared.repositories.attachment_repository import with_entity_attachments
 from shared.repositories.registry import register_repository
 from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint
@@ -39,22 +40,29 @@ class TeamRepository:
         return teams
 
     @staticmethod
-    async def get_by_id(team_id: str) -> Optional[Team]:
-        return await (
-            Team.objects.filter(id=team_id, deleted_at__isnull=True)
-            .select_related("created_by")
-            .annotate(
-                member_count=Count(
-                    "memberships",
-                    filter=models.Q(
-                        memberships__user__deleted_at__isnull=True,
-                        memberships__user__is_validated=True,
-                    ),
-                    distinct=True,
-                )
+    async def get_by_id(team_id: str, with_attachments: bool = False) -> Optional[Team]:
+        """
+        Retrieves a single team by ID.
+        Optionally attaches file_ids when with_attachments=True.
+        """
+        queryset = Team.objects.filter(
+            id=team_id, deleted_at__isnull=True
+        ).select_related("created_by")
+
+        if with_attachments:
+            queryset = with_entity_attachments(queryset, EntityType.TEAM)
+
+        queryset = queryset.annotate(
+            member_count=Count(
+                "memberships",
+                filter=models.Q(
+                    memberships__user__deleted_at__isnull=True,
+                    memberships__user__is_validated=True,
+                ),
+                distinct=True,
             )
-            .afirst()
         )
+        return await queryset.afirst()
 
     @staticmethod
     async def get_team_and_team_members(team_id: str) -> Optional[Team]:

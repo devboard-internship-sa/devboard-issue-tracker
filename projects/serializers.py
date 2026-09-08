@@ -42,6 +42,18 @@ class ProjectListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class ProjectDetailSerializer(ProjectListSerializer):
+    """Detailed view for a single project including attachments."""
+
+    file_ids = serializers.ListField(
+        child=serializers.UUIDField(), read_only=True, default=list
+    )
+
+    class Meta(ProjectListSerializer.Meta):
+        fields = ProjectListSerializer.Meta.fields + ["file_ids"]
+        read_only_fields = fields
+
+
 class ProjectMemberReadSerializer(serializers.ModelSerializer):
     """Outputs user profile information alongside project role."""
 

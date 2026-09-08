@@ -9,6 +9,7 @@ from authentication.serializers import PasswordResetResponseSerializer
 from devboard_issue_tracker.config import settings
 from projects.serializers import (
     ProjectCreateSerializer,
+    ProjectDetailSerializer,
     ProjectListSerializer,
     ProjectMemberAddSerializer,
     ProjectMemberUpdateRoleSerializer,
@@ -125,17 +126,17 @@ class SingleProjectView(AsyncAPIView):
         return [permission() for permission in permission_classes]
 
     @extend_schema(
-        responses={200: ProjectListSerializer},
+        responses={200: ProjectDetailSerializer},
     )
     async def get(self, request, project_id, format=None):
         """Fetch project details."""
-        project = await ProjectRepository.get_by_id(project_id)
+        project = await ProjectRepository.get_by_id(project_id, with_attachments=True)
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        serializer = ProjectListSerializer(project)
+        serializer = ProjectDetailSerializer(project)
         return Response(serializer.data)
 
     @extend_schema(

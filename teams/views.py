@@ -84,7 +84,7 @@ class SingleTeamView(AsyncAPIView):
     )
     async def get(self, request, team_id, format=None):
         """Retrieve a team by ID"""
-        team = await TeamRepository.get_by_id(team_id)
+        team = await TeamRepository.get_by_id(team_id, with_attachments=True)
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND

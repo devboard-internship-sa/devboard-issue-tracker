@@ -9,6 +9,7 @@ from django.utils import timezone
 from attachments.models import EntityType
 from comments.models import Comment
 from projects.models import Project, ProjectMembership, ProjectRole
+from shared.repositories.attachment_repository import with_entity_attachments
 from shared.repositories.registry import register_repository
 from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import Sprint
@@ -56,16 +57,19 @@ class ProjectRepository:
         return [project async for project in queryset]
 
     @staticmethod
-    async def get_by_id(project_id: str) -> Optional[Project]:
-        return await (
-            Project.objects.filter(
-                id=project_id,
-                deleted_at__isnull=True,
-                team__deleted_at__isnull=True,
-            )
-            .select_related("created_by", "team")
-            .afirst()
-        )
+    async def get_by_id(
+        project_id: str, with_attachments: bool = False
+    ) -> Optional[Project]:
+        queryset = Project.objects.filter(
+            id=project_id,
+            deleted_at__isnull=True,
+            team__deleted_at__isnull=True,
+        ).select_related("created_by", "team")
+
+        if with_attachments:
+            queryset = with_entity_attachments(queryset, EntityType.PROJECT)
+
+        return await queryset.afirst()
 
     @staticmethod
     async def get_project_and_project_members(project_id: str) -> Optional[Project]:
