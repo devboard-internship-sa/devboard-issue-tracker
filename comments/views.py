@@ -1,20 +1,18 @@
-from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from attachments.services import EntityAttachmentService
 from comments.serializers import CommentCreateUpdateSerializer, CommentListSerializer
+from comments.services import CommentService
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
     CanCreateComment,
-    CanModerateComments,
     CanViewProject,
 )
 from shared.repositories.comment_repository import CommentRepository
-from shared.repositories.ticket_repository import TicketRepository
 
 
 class TicketCommentsView(AsyncAPIView):
@@ -33,27 +31,17 @@ class TicketCommentsView(AsyncAPIView):
     )
     async def post(self, request, ticket_id, format=None):
         """User adds a comment to a ticket."""
-
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
-        if not ticket:
-            return Response(
-                {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
-            )
-
-        serializer = CommentCreateUpdateSerializer(data=request.data)
-        if not await sync_to_async(serializer.is_valid)():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
         try:
-            comment = await CommentRepository.create(
+            comment = await CommentService.create_comment(
                 ticket_id=ticket_id,
                 author=request.user,
-                content=serializer.validated_data["content"],
+                data=request.data,
             )
+        except NotFound as e:
+            return Response(e.detail, status=status.HTTP_404_NOT_FOUND)
         except ValidationError as e:
             error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
             return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
-
         except ValueError as e:
             return Response({"message": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -84,64 +72,40 @@ class CommentsView(AsyncAPIView):
     )
     async def put(self, request, comment_id, format=None):
         """Edit comment content"""
-        comment = await CommentRepository.get_by_id(comment_id)
-        if not comment:
-            return Response(
-                {"message": "Comment not found"}, status=status.HTTP_404_NOT_FOUND
+        try:
+            comment = await CommentService.update_comment(
+                comment_id=comment_id,
+                user=request.user,
+                data=request.data,
+                view=self,
             )
+        except NotFound as e:
+            return Response(e.detail, status=status.HTTP_404_NOT_FOUND)
+        except PermissionDenied as e:
+            return Response(e.detail, status=status.HTTP_403_FORBIDDEN)
+        except ValidationError as e:
+            error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
+            return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
 
-        has_mod_permission = await sync_to_async(CanModerateComments().has_permission)(
-            request, self
-        )
-
-        if str(comment.author_id) != str(request.user.id) and not has_mod_permission:
-            return Response(
-                {"message": "You do not have permission to edit this comment"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        serializer = CommentCreateUpdateSerializer(
-            comment, data=request.data, partial=True
-        )
-
-        if await sync_to_async(serializer.is_valid)():
-            await sync_to_async(serializer.save)()
-            return Response(
-                CommentListSerializer(comment).data, status=status.HTTP_200_OK
-            )
-
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        return Response(CommentListSerializer(comment).data, status=status.HTTP_200_OK)
 
     @extend_schema(
         responses={204: None},
     )
     async def delete(self, request, comment_id, format=None):
         """Soft-delete comment"""
-        comment = await CommentRepository.get_by_id(comment_id)
-        if not comment:
-            return Response(
-                {"message": "Comment not found"},
-                status=status.HTTP_404_NOT_FOUND,
+        try:
+            await CommentService.soft_delete_comment(
+                comment_id=comment_id,
+                user=request.user,
+                view=self,
             )
-
-        has_mod_permission = await sync_to_async(CanModerateComments().has_permission)(
-            request, self
-        )
-
-        if str(comment.author_id) != str(request.user.id) and not has_mod_permission:
-            return Response(
-                {"message": "You do not have permission to delete this comment"},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
-        deleted, file_ids = await CommentRepository.soft_delete(comment_id=comment_id)
-
-        if not deleted:
-            return Response(
-                {"message": "Could not delete the comment."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        await EntityAttachmentService.bulk_delete_files(file_ids)
+        except NotFound as e:
+            return Response(e.detail, status=status.HTTP_404_NOT_FOUND)
+        except PermissionDenied as e:
+            return Response(e.detail, status=status.HTTP_403_FORBIDDEN)
+        except ValidationError as e:
+            error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
+            return Response(error_data, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(status=status.HTTP_204_NO_CONTENT)
