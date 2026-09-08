@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 
 from rest_framework.exceptions import NotFound, ValidationError
 
+from attachments.services import EntityAttachmentService
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
@@ -117,14 +118,16 @@ class TicketService:
 
     @staticmethod
     async def soft_delete_ticket(ticket_id: str | uuid.UUID) -> None:
-        """Validates ticket existence and performs cascading soft-deletion."""
+        """Validates ticket existence and performs cascading soft-deletion with file cleanup."""
         ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not ticket:
             raise NotFound({"message": "Ticket not found."})
 
-        deleted = await TicketRepository.soft_delete(ticket_id=ticket_id)
+        deleted, file_ids = await TicketRepository.soft_delete(ticket_id=ticket_id)
         if not deleted:
             raise ValidationError({"message": "Failed to delete the ticket."})
+
+        await EntityAttachmentService.bulk_delete_files(file_ids)
 
     @staticmethod
     async def update_ticket(

@@ -77,3 +77,22 @@ class EntityAttachmentRepository:
         return [
             file async for file in EntityAttachment.objects.filter(file_id__in=file_ids)
         ]
+
+    @staticmethod
+    def delete_attachments_for_entities(
+        entity_type: EntityType, entity_ids: List[uuid.UUID]
+    ) -> List[str]:
+        """Hard-deletes local EntityAttachment rows for a given entity type and returns their file_ids."""
+        if not entity_ids:
+            return []
+
+        files = EntityAttachment.objects.filter(
+            entity_type=entity_type, entity_id__in=entity_ids
+        )
+
+        file_ids = [str(fid) for fid in files.values_list("file_id", flat=True)]
+
+        if file_ids:
+            files.delete()
+
+        return file_ids

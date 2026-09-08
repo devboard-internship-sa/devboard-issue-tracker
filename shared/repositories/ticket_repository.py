@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
@@ -12,7 +12,10 @@ from attachments.models import EntityType
 from comments.models import Comment
 from labels.models import Label
 from projects.models import Project
-from shared.repositories.attachment_repository import with_entity_attachments
+from shared.repositories.attachment_repository import (
+    EntityAttachmentRepository,
+    with_entity_attachments,
+)
 from shared.repositories.registry import register_repository
 from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from sprints.models import SprintStatus
@@ -264,45 +267,66 @@ class TicketRepository:
         return count == len(unique_ids)
 
     @staticmethod
-    async def soft_delete(ticket_id: str | uuid.UUID) -> bool:
+    def _get_cascade_ticket_ids(root_ticket_id: uuid.UUID | str) -> List[uuid.UUID]:
+        """Collects the root ticket ID and all direct and indirect subtask IDs."""
+        direct_children = list(
+            Ticket.objects.filter(
+                parent_id=root_ticket_id, deleted_at__isnull=True
+            ).values_list("id", flat=True)
+        )
+        sub_children = list(
+            Ticket.objects.filter(
+                parent_id__in=direct_children, deleted_at__isnull=True
+            ).values_list("id", flat=True)
+        )
+        return [uuid.UUID(str(root_ticket_id))] + direct_children + sub_children
+
+    @staticmethod
+    async def soft_delete(ticket_id: str | uuid.UUID) -> Tuple[bool, List[str]]:
         """
         Atomically soft-deletes a ticket and cascades the soft-deletion
         to all of its direct and indirect child tickets.
+        Hard-deletes all matching EntityAttachment rows.
         """
 
         @sync_to_async
         def _atomic_soft_delete() -> bool:
             with transaction.atomic():
-                ticket = Ticket.objects.filter(
-                    pk=ticket_id, deleted_at__isnull=True
-                ).first()
-                if not ticket:
-                    return False
-
+                ticket_ids = TicketRepository._get_cascade_ticket_ids(ticket_id)
                 now = timezone.now()
 
-                direct_child_ids = list(
-                    Ticket.objects.filter(
-                        parent_id=ticket.id, deleted_at__isnull=True
-                    ).values_list("id", flat=True)
-                )
-
-                sub_child_ids = list(
-                    Ticket.objects.filter(
-                        parent_id__in=direct_child_ids, deleted_at__isnull=True
-                    ).values_list("id", flat=True)
-                )
-
-                all_ids_to_delete = [ticket.id] + direct_child_ids + sub_child_ids
-
-                Comment.objects.filter(
-                    ticket_id__in=all_ids_to_delete,
-                    deleted_at__isnull=True,
+                updated_tickets = Ticket.objects.filter(
+                    pk__in=ticket_ids, deleted_at__isnull=True
                 ).update(deleted_at=now, updated_at=now)
 
-                Ticket.objects.filter(pk__in=all_ids_to_delete).update(
-                    deleted_at=now, updated_at=now
+                if updated_tickets == 0:
+                    return False, []
+
+                # Find associated comments and soft delete them
+                comment_ids = list(
+                    Comment.objects.filter(
+                        ticket_id__in=ticket_ids, deleted_at__isnull=True
+                    ).values_list("id", flat=True)
                 )
-                return True
+
+                if comment_ids:
+                    Comment.objects.filter(pk__in=comment_ids).update(
+                        deleted_at=now, updated_at=now
+                    )
+
+                # Delete local attachments for both tickets and comments
+                ticket_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.TICKET, ticket_ids
+                    )
+                )
+
+                comment_file_ids = (
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        EntityType.COMMENT, comment_ids
+                    )
+                )
+
+                return True, ticket_file_ids + comment_file_ids
 
         return await _atomic_soft_delete()
