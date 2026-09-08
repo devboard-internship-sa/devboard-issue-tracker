@@ -96,3 +96,18 @@ class EntityAttachmentRepository:
             files.delete()
 
         return file_ids
+
+    @staticmethod
+    def delete_attachments_for_entity_map(
+        entity_map: dict[EntityType, List[uuid.UUID | str]],
+    ) -> List[str]:
+        """Hard-deletes local EntityAttachment rows across multiple entity types at once."""
+        all_file_ids = []
+        for entity_type, entity_ids in entity_map.items():
+            if entity_ids:
+                all_file_ids.extend(
+                    EntityAttachmentRepository.delete_attachments_for_entities(
+                        entity_type, entity_ids
+                    )
+                )
+        return all_file_ids

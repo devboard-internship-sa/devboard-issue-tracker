@@ -316,17 +316,14 @@ class TicketRepository:
 
                 # Delete local attachments for both tickets and comments
                 ticket_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entities(
-                        EntityType.TICKET, ticket_ids
+                    EntityAttachmentRepository.delete_attachments_for_entity_map(
+                        {
+                            EntityType.TICKET: ticket_ids,
+                            EntityType.COMMENT: comment_ids,
+                        }
                     )
                 )
 
-                comment_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entities(
-                        EntityType.COMMENT, comment_ids
-                    )
-                )
-
-                return True, ticket_file_ids + comment_file_ids
+                return True, ticket_file_ids
 
         return await _atomic_soft_delete()

@@ -143,6 +143,53 @@ class ProjectRepository:
         return await _create_project_sync()
 
     @staticmethod
+    def _soft_delete_projects_content(
+        project_ids: List[uuid.UUID | str], now
+    ) -> List[str]:
+        """Soft-deletes sprints, tickets, and comments for given project IDs and returns deleted file IDs."""
+        if not project_ids:
+            return []
+
+        # Gather ticket and comment IDs for this projects
+        ticket_ids = list(
+            Ticket.objects.filter(
+                project_id__in=project_ids, deleted_at__isnull=True
+            ).values_list("id", flat=True)
+        )
+
+        comment_ids = []
+        if ticket_ids:
+            comment_ids = list(
+                Comment.objects.filter(
+                    ticket_id__in=ticket_ids, deleted_at__isnull=True
+                ).values_list("id", flat=True)
+            )
+
+        # Soft delete comments, tickets and sprints
+        if comment_ids:
+            Comment.objects.filter(id__in=comment_ids).update(
+                deleted_at=now, updated_at=now
+            )
+
+        if ticket_ids:
+            Ticket.objects.filter(id__in=ticket_ids).update(
+                deleted_at=now, updated_at=now
+            )
+
+        Sprint.objects.filter(
+            project_id__in=project_ids, deleted_at__isnull=True
+        ).update(deleted_at=now)
+
+        # Hard delete local attachments for project, tickets, comments
+        return EntityAttachmentRepository.delete_attachments_for_entity_map(
+            {
+                EntityType.PROJECT: project_ids,
+                EntityType.TICKET: ticket_ids,
+                EntityType.COMMENT: comment_ids,
+            }
+        )
+
+    @staticmethod
     async def soft_delete_project(
         project_id: str | uuid.UUID,
     ) -> Tuple[bool, List[str]]:
@@ -165,57 +212,10 @@ class ProjectRepository:
                 project.deleted_at = now
                 project.save(update_fields=["deleted_at"])
 
-                # Gather all active ticket and comment IDs belonging to this project
-                ticket_ids = list(
-                    Ticket.objects.filter(
-                        project_id=project_id, deleted_at__isnull=True
-                    ).values_list("id", flat=True)
+                file_ids = ProjectRepository._soft_delete_projects_content(
+                    [project_id], now
                 )
-
-                comment_ids = []
-                if ticket_ids:
-                    comment_ids = list(
-                        Comment.objects.filter(
-                            ticket_id__in=ticket_ids,
-                            deleted_at__isnull=True,
-                        ).values_list("id", flat=True)
-                    )
-
-                # Soft delete tickets, comments, sprints
-                if comment_ids:
-                    Comment.objects.filter(id__in=comment_ids).update(
-                        deleted_at=now, updated_at=now
-                    )
-
-                if ticket_ids:
-                    Ticket.objects.filter(id__in=ticket_ids).update(
-                        deleted_at=now, updated_at=now
-                    )
-
-                Sprint.objects.filter(
-                    project_id=project_id,
-                    deleted_at__isnull=True,
-                ).update(deleted_at=now)
-
-                # Hard delete local attachments for project, tickets, comments
-                project_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entities(
-                        EntityType.PROJECT, [project.id]
-                    )
-                )
-                ticket_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entities(
-                        EntityType.TICKET, ticket_ids
-                    )
-                )
-                comment_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entities(
-                        EntityType.COMMENT, comment_ids
-                    )
-                )
-
-                all_file_ids = project_file_ids + ticket_file_ids + comment_file_ids
-                return True, all_file_ids
+            return True, file_ids
 
         return await _cascade_soft_delete_project()
 
