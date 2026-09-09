@@ -8,7 +8,7 @@ from attachments.services import EntityAttachmentService
 from comments.models import Comment
 from comments.serializers import CommentCreateUpdateSerializer
 from comments.utils import extract_usernames
-from integrations.integration_service import IntegrationEventService
+from integrations.dispatchers import CommentEventDispatcher
 from shared.permissions.project_permissions import CanModerateComments
 from shared.repositories.comment_repository import CommentRepository
 from shared.repositories.ticket_repository import TicketRepository
@@ -51,7 +51,7 @@ class CommentService:
                     f"{author.first_name} {author.last_name}".strip() or author.username
                 )
 
-                await IntegrationEventService.dispatch_comment_mention(
+                await CommentEventDispatcher.dispatch_comment_mention(
                     project_id=ticket.project_id,
                     author_id=author.id,
                     author_name=author_name,
@@ -117,7 +117,7 @@ class CommentService:
                         f"{user.first_name} {user.last_name}".strip() or user.username
                     )
 
-                    await IntegrationEventService.dispatch_comment_mention(
+                    await CommentEventDispatcher.dispatch_comment_mention(
                         project_id=ticket.project_id,
                         author_id=user.id,
                         author_name=author_name,

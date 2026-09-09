@@ -8,12 +8,16 @@ from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.serializers.email import ResourceType
 from shared.services.email_dispatcher import send_email_with_retry
+from users.models import User
 
 
 class ProjectService:
     @staticmethod
     async def add_member_to_project(
-        project_id: str, user_id: str, role: str = ProjectRole.CONTRIBUTOR
+        inviter: User,
+        project_id: str,
+        user_id: str,
+        role: str = ProjectRole.CONTRIBUTOR,
     ):
         """Validates user existence & membership rules before adding them to a project."""
         if role == ProjectRole.OWNER:

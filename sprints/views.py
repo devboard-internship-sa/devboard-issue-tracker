@@ -6,7 +6,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from integrations.integration_service import IntegrationEventService
+from integrations.dispatchers import SprintEventDispatcher
 from integrations.schemas import EventType
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import CanManageSprint, CanViewProject
@@ -52,7 +52,7 @@ class ProjectsSprintsView(AsyncAPIView):
 
         sprint.project = project
 
-        await IntegrationEventService.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_CREATED
         )
 
@@ -160,11 +160,11 @@ class SprintsView(AsyncAPIView):
                 {"message": "Sprint not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
-        
-        await IntegrationEventService.dispatch_sprint(
+
+        await SprintEventDispatcher.dispatch_sprint(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_DELETED
         )
-        
+
         return Response(
             {"message": "Sprint deleted successfully and tickets moved to backlog."},
             status=status.HTTP_200_OK,
@@ -207,7 +207,7 @@ class SprintStartView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await IntegrationEventService.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_STARTED
         )
         return Response(
@@ -249,7 +249,7 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await IntegrationEventService.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_COMPLETED
         )
         return Response(
