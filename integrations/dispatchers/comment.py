@@ -50,7 +50,7 @@ class CommentEventDispatcher:
         )
 
         return await IntegrationClient.push_event(
-            event_type=EventType.COMMENT_MENTIONED,
+            event_type=event_type,
             project_id=ticket.project_id,
             user_id=author.id,
             recipient_ids=recipient_ids,

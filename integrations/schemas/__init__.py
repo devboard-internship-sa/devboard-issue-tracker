@@ -5,6 +5,14 @@ from integrations.schemas.label_schemas import LabelPayload
 from integrations.schemas.project_schemas import ProjectMemberAddedPayload
 from integrations.schemas.sprint_schemas import SprintPayload
 from integrations.schemas.team_schemas import TeamMemberAddedPayload
+from integrations.schemas.ticket_schemas import (
+    BaseTicketPayload,
+    FieldChangePayload,
+    TicketCreatedPayload,
+    TicketDeletedPayload,
+    TicketLabelPayload,
+    TicketUpdatedPayload,
+)
 
 __all__ = [
     "EventType",
@@ -14,4 +22,10 @@ __all__ = [
     "ProjectMemberAddedPayload",
     "TeamMemberAddedPayload",
     "LabelPayload",
+    "BaseTicketPayload",
+    "TicketCreatedPayload",
+    "TicketUpdatedPayload",
+    "TicketDeletedPayload",
+    "TicketLabelPayload",
+    "FieldChangePayload",
 ]

@@ -182,6 +182,7 @@ class TicketsView(AsyncAPIView):
             ticket = await TicketService.update_ticket(
                 ticket_id=ticket_id,
                 data=serializer.validated_data,
+                user=request.user,
             )
         except ValidationError as e:
             error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
@@ -198,7 +199,10 @@ class TicketsView(AsyncAPIView):
     async def delete(self, request, ticket_id, format=None):
         """Soft delete a ticket by ID."""
         try:
-            await TicketService.soft_delete_ticket(ticket_id=ticket_id)
+            await TicketService.soft_delete_ticket(
+                ticket_id=ticket_id,
+                actor=request.user,
+            )
         except NotFound as e:
             return Response(e.detail, status=status.HTTP_404_NOT_FOUND)
         except ValidationError as e:

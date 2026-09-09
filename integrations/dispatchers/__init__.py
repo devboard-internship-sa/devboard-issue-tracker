@@ -3,6 +3,7 @@ from integrations.dispatchers.label import LabelEventDispatcher
 from integrations.dispatchers.project import ProjectEventDispatcher
 from integrations.dispatchers.sprint import SprintEventDispatcher
 from integrations.dispatchers.team import TeamEventDispatcher
+from integrations.dispatchers.ticket import TicketEventDispatcher
 
 __all__ = [
     "CommentEventDispatcher",
@@ -10,4 +11,5 @@ __all__ = [
     "ProjectEventDispatcher",
     "TeamEventDispatcher",
     "LabelEventDispatcher",
+    "TicketEventDispatcher",
 ]

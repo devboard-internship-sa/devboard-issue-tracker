@@ -4,6 +4,8 @@ from typing import Any, Dict, List
 from rest_framework.exceptions import NotFound, ValidationError
 
 from attachments.services import EntityAttachmentService
+from integrations.dispatchers import TicketEventDispatcher
+from integrations.schemas import FieldChangePayload
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
@@ -66,11 +68,15 @@ class TicketService:
         """Validates the existence and project associations and creates the ticket"""
         await TicketService.validate_ticket_relations(project_id=project_id, data=data)
 
-        return await TicketRepository.create(
+        ticket = await TicketRepository.create(
             project_id=project_id,
             data=data,
             created_by_user=user,
         )
+
+        await TicketEventDispatcher.dispatch_ticket_created(ticket=ticket, actor=user)
+
+        return ticket
 
     @staticmethod
     async def list_filtered_tickets(
@@ -117,9 +123,9 @@ class TicketService:
         )
 
     @staticmethod
-    async def soft_delete_ticket(ticket_id: str | uuid.UUID) -> None:
+    async def soft_delete_ticket(ticket_id: str | uuid.UUID, actor: User) -> None:
         """Validates ticket existence and performs cascading soft-deletion with file cleanup."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
             raise NotFound({"message": "Ticket not found."})
 
@@ -129,20 +135,55 @@ class TicketService:
 
         await EntityAttachmentService.bulk_delete_files(file_ids)
 
+        await TicketEventDispatcher.dispatch_ticket_deleted(
+            ticket=ticket,
+            actor=actor,
+        )
+
     @staticmethod
     async def update_ticket(
         ticket_id: str | uuid.UUID,
         data: Dict[str, Any],
+        user: User,
     ) -> Ticket:
-        """Validates ticket relationships and updates single ticket."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
-        if not ticket:
+        """Validates ticket relationships, updates ticket and dispatches change diff."""
+        old_ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
+        if not old_ticket:
             raise NotFound({"message": "Ticket not found."})
 
         await TicketService.validate_ticket_relations(
-            project_id=ticket.project_id, data=data
+            project_id=old_ticket.project_id, data=data
         )
 
-        return await TicketRepository.update_ticket(
+        updated_ticket = await TicketRepository.update_ticket(
             ticket_id=ticket_id, update_data=data
         )
+
+        old_label_set = {str(label.id) for label in old_ticket.labels.all()}
+
+        changes = {}
+        for field, new_val in data.items():
+            if field == "label_ids":
+                new_label_set = {str(label_id) for label_id in (new_val or [])}
+
+                if old_label_set != new_label_set:
+                    changes["labels"] = FieldChangePayload(
+                        old=list(old_label_set),
+                        new=list(new_label_set),
+                    )
+                continue
+
+            old_val = getattr(old_ticket, field, None)
+
+            old_cmp = str(old_val) if isinstance(old_val, uuid.UUID) else old_val
+            new_cmp = str(new_val) if isinstance(new_val, uuid.UUID) else new_val
+
+            if old_cmp != new_cmp:
+                changes[field] = FieldChangePayload(old=old_cmp, new=new_cmp)
+
+        if changes:
+            await TicketEventDispatcher.dispatch_ticket_updated(
+                ticket=updated_ticket, actor=user, changes=changes
+            )
+
+        return updated_ticket

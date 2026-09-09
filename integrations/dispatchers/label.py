@@ -7,7 +7,7 @@ from users.models import User
 
 
 class LabelEventDispatcher:
-    @classmethod
+    @staticmethod
     async def dispatch_label_event(
         ticket: Ticket,
         label: Label,
