@@ -186,6 +186,7 @@ class MembersView(AsyncAPIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         await TeamService.add_member_to_team(
+            inviter=request.user,
             team_id=team_id,
             user_id=serializer.validated_data["user_id"],
             role=serializer.validated_data["role"],

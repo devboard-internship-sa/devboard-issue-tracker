@@ -2,6 +2,7 @@ import asyncio
 
 from rest_framework.exceptions import NotFound, ValidationError
 
+from integrations.dispatchers import ProjectEventDispatcher
 from projects.models import ProjectRole
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
@@ -51,6 +52,10 @@ class ProjectService:
 
         membership = await ProjectRepository.add_project_membership(
             project=project, user=user, role=role
+        )
+
+        await ProjectEventDispatcher.dispatch_project_member_added(
+            project=project, inviter=inviter, invited=user, role=role
         )
 
         email_payload = {

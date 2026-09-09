@@ -5,6 +5,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from integrations.dispatchers import LabelEventDispatcher
+from integrations.schemas import EventType
 from labels.serializers import (
     AttachLabelToTicket,
     LabelCreateUpdateSerializer,
@@ -168,6 +170,13 @@ class TicketAddLabelView(AsyncAPIView):
             )
 
         await LabelRepository.attach_label(ticket=ticket, label=label)
+
+        await LabelEventDispatcher.dispatch_label_event(
+            ticket=ticket,
+            label=label,
+            actor=request.user,
+            event_type=EventType.LABEL_ADDED,
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -190,4 +199,11 @@ class TicketDetachLabelView(AsyncAPIView):
             )
 
         await LabelRepository.detach_label(ticket=ticket, label=label)
+
+        await LabelEventDispatcher.dispatch_label_event(
+            ticket=ticket,
+            label=label,
+            actor=request.user,
+            event_type=EventType.LABEL_REMOVED,
+        )
         return Response(status=status.HTTP_204_NO_CONTENT)
