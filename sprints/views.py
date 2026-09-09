@@ -6,6 +6,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from integrations.integration_service import IntegrationEventService
+from integrations.schemas import EventType
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import CanManageSprint, CanViewProject
 from shared.repositories.project_repository import ProjectRepository
@@ -46,6 +48,12 @@ class ProjectsSprintsView(AsyncAPIView):
             project_id=project_id,
             data=serializer.validated_data,
             created_by=request.user,
+        )
+
+        sprint.project = project
+
+        await IntegrationEventService.dispatch_sprint(
+            sprint=sprint, actor=request.user, event_type=EventType.SPRINT_CREATED
         )
 
         return Response(
@@ -139,13 +147,24 @@ class SprintsView(AsyncAPIView):
     )
     async def delete(self, request, sprint_id, format=None):
         """Delete a sprint and release tickets to backlog."""
+        sprint = await SprintRepository.get_by_id(sprint_id)
+        if not sprint:
+            return Response(
+                {"message": "Sprint not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
         deleted = await SprintRepository.soft_delete_sprint(sprint_id=sprint_id)
         if not deleted:
             return Response(
                 {"message": "Sprint not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
-
+        
+        await IntegrationEventService.dispatch_sprint(
+            sprint=sprint, actor=request.user, event_type=EventType.SPRINT_DELETED
+        )
+        
         return Response(
             {"message": "Sprint deleted successfully and tickets moved to backlog."},
             status=status.HTTP_200_OK,
@@ -188,6 +207,9 @@ class SprintStartView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        await IntegrationEventService.dispatch_sprint(
+            sprint=sprint, actor=request.user, event_type=EventType.SPRINT_STARTED
+        )
         return Response(
             {"message": "Sprint started successfully", "sprint_id": sprint.id},
             status=status.HTTP_200_OK,
@@ -227,6 +249,9 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        await IntegrationEventService.dispatch_sprint(
+            sprint=sprint, actor=request.user, event_type=EventType.SPRINT_COMPLETED
+        )
         return Response(
             {
                 "message": "Sprint completed successfully.",

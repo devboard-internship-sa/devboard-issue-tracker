@@ -4,9 +4,17 @@ from typing import Any, Dict, List, Optional
 from rest_framework import status
 
 from devboard_issue_tracker.config import settings
-from integrations.schemas import CommentMentionPayload, IntegrationEventEnvelope
+from integrations.schemas import (
+    CommentMentionPayload,
+    EventType,
+    IntegrationEventEnvelope,
+    SprintPayload,
+)
+from shared.repositories.project_repository import ProjectRepository
 from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
+from sprints.models import Sprint
+from users.models import User
 
 
 class IntegrationEventService:
@@ -99,9 +107,45 @@ class IntegrationEventService:
         )
 
         return await cls.push_event(
-            event_type="comment.mentioned",
+            event_type=EventType.COMMENT_MENTIONED,
             project_id=project_id,
             user_id=author_id,
+            recipient_ids=recipient_ids,
+            payload=payload.model_dump(mode="json"),
+        )
+
+    @classmethod
+    async def dispatch_sprint(
+        cls, sprint: Sprint, actor: User, event_type: EventType
+    ) -> bool:
+        """Dispatches all sprint lifecycle events: created, started, completed, deleted."""
+        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
+
+        if event_type in (EventType.SPRINT_STARTED, EventType.SPRINT_COMPLETED):
+            recipient_ids = await ProjectRepository.get_member_ids(
+                project_id=sprint.project_id,
+                exclude_user_id=actor.id,
+            )
+        else:
+            recipient_ids = []
+
+        action = event_type.value.split(".")[-1]
+
+        payload = SprintPayload(
+            project_id=str(sprint.project_id),
+            project_name=sprint.project.name,
+            sprint_id=str(sprint.id),
+            sprint_name=sprint.name,
+            start_date=sprint.start_date,
+            end_date=sprint.end_date,
+            title=f"{sprint.name} {action}",
+            body=f"{actor_name} {action} {sprint.name} in project {sprint.project.name}.",
+        )
+
+        return await cls.push_event(
+            event_type=event_type,
+            project_id=sprint.project_id,
+            user_id=actor.id,
             recipient_ids=recipient_ids,
             payload=payload.model_dump(mode="json"),
         )

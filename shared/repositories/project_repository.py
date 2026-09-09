@@ -119,6 +119,19 @@ class ProjectRepository:
         )
 
     @staticmethod
+    async def get_member_ids(
+        project_id: uuid.UUID | str,
+        exclude_user_id: Optional[uuid.UUID | str] = None,
+    ) -> List[uuid.UUID]:
+        """Fetches user IDs of all members belonging to a project, optionally excluding a user."""
+        qs = ProjectMembership.objects.filter(project_id=project_id)
+
+        if exclude_user_id is not None:
+            qs = qs.exclude(user_id=exclude_user_id)
+
+        return [user_id async for user_id in qs.values_list("user_id", flat=True)]
+
+    @staticmethod
     async def create_project(data: dict, team_id: str, creator_user: User) -> Project:
         """Creates a project and assigns creator_user as the owner atomically."""
 
