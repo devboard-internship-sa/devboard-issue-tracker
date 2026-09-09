@@ -8,6 +8,8 @@ from integrations.schemas.team_schemas import TeamMemberAddedPayload
 from integrations.schemas.ticket_schemas import (
     BaseTicketPayload,
     FieldChangePayload,
+    TicketAssignedPayload,
+    TicketCompletedPayload,
     TicketCreatedPayload,
     TicketDeletedPayload,
     TicketLabelPayload,
@@ -28,4 +30,6 @@ __all__ = [
     "TicketDeletedPayload",
     "TicketLabelPayload",
     "FieldChangePayload",
+    "TicketCompletedPayload",
+    "TicketAssignedPayload",
 ]

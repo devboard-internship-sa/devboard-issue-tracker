@@ -10,7 +10,7 @@ from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
 from shared.repositories.ticket_repository import TicketRepository
-from tickets.models import Ticket
+from tickets.models import Ticket, TicketStatus
 from users.models import User
 
 
@@ -75,6 +75,11 @@ class TicketService:
         )
 
         await TicketEventDispatcher.dispatch_ticket_created(ticket=ticket, actor=user)
+
+        if ticket.assignee and ticket.assignee_id != user.id:
+            await TicketEventDispatcher.dispatch_ticket_assigned(
+                ticket=ticket, actor=user, assignee=ticket.assignee
+            )
 
         return ticket
 
@@ -184,6 +189,19 @@ class TicketService:
         if changes:
             await TicketEventDispatcher.dispatch_ticket_updated(
                 ticket=updated_ticket, actor=user, changes=changes
+            )
+
+        if "assignee_id" in changes and changes["assignee_id"].new:
+            if updated_ticket.assignee and updated_ticket.assignee_id != user.id:
+                await TicketEventDispatcher.dispatch_ticket_assigned(
+                    ticket=updated_ticket,
+                    actor=user,
+                    assignee=updated_ticket.assignee,
+                )
+
+        if "status" in changes and changes["status"].new == TicketStatus.DONE:
+            await TicketEventDispatcher.dispatch_ticket_completed(
+                ticket=updated_ticket, actor=user, old_status=changes["status"].old
             )
 
         return updated_ticket

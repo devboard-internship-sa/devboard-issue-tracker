@@ -71,8 +71,8 @@ class ChannelListProxyView(AsyncAPIView):
         }
         data, status_code = await ServiceClient.post(
             settings.DEVBOARD_INTEGRATIONS_URL,
-            f"/api/projects/{project_id}/channels",
-            data=serializer.validated_data,
+            f"/api/projects/{str(project_id)}/channels",
+            data=serializer.data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)
@@ -105,8 +105,8 @@ class ChannelDetailProxyView(AsyncAPIView):
         }
         data, status_code = await ServiceClient.put(
             settings.DEVBOARD_INTEGRATIONS_URL,
-            f"/api/projects/{project_id}/channels/{channel_id}",
-            data=serializer.validated_data,
+            f"/api/projects/{str(project_id)}/channels/{str(channel_id)}",
+            data=serializer.data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -60,3 +61,30 @@ class TicketDeletedPayload(BaseTicketPayload):
 
     ticket_type: str
     status: str
+
+
+class TicketCompletedPayload(BaseTicketPayload):
+    """Payload for 'ticket.completed' event (burndown charts & velocity tracking)."""
+
+    ticket_type: str
+    priority: str
+    old_status: str
+    new_status: str = "done"
+    story_points: Optional[int] = None
+    assignee_id: Optional[str] = None
+    assignee_name: Optional[str] = None
+    sprint_id: Optional[str] = None
+    sprint_name: Optional[str] = None
+    closed_at: datetime | str
+
+
+class TicketAssignedPayload(BaseTicketPayload):
+    """Payload for 'ticket.assigned' event targeting individual user notifications."""
+
+    assigned_to_user_id: str
+    assigned_to_name: str
+    assigned_to_email: Optional[str] = None
+    assigned_to_discord_id: Optional[str] = None
+    assigned_to_slack_id: Optional[str] = None
+    ticket_type: Optional[str] = None
+    priority: Optional[str] = None
