@@ -10,7 +10,7 @@ from users.models import User
 
 class SprintEventDispatcher:
     @staticmethod
-    async def dispatch_sprint(
+    async def dispatch_sprint_event(
         sprint: Sprint, actor: User, event_type: EventType
     ) -> bool:
         """Dispatches all sprint lifecycle events: created, started, completed, deleted."""

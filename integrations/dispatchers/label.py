@@ -9,7 +9,6 @@ from users.models import User
 class LabelEventDispatcher:
     @classmethod
     async def dispatch_label_event(
-        cls,
         ticket: Ticket,
         label: Label,
         actor: User,

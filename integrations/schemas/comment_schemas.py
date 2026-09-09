@@ -1,8 +1,8 @@
 from pydantic import BaseModel
 
 
-class CommentMentionPayload(BaseModel):
-    """Payload specific to comment.mentioned event."""
+class CommentPayload(BaseModel):
+    """Payload for comment lifecycle events (created, mentioned)."""
 
     ticket_id: str
     ticket_key: str

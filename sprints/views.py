@@ -52,7 +52,7 @@ class ProjectsSprintsView(AsyncAPIView):
 
         sprint.project = project
 
-        await SprintEventDispatcher.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint_event(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_CREATED
         )
 
@@ -161,7 +161,7 @@ class SprintsView(AsyncAPIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        await SprintEventDispatcher.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint_event(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_DELETED
         )
 
@@ -207,7 +207,7 @@ class SprintStartView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await SprintEventDispatcher.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint_event(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_STARTED
         )
         return Response(
@@ -249,7 +249,7 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await SprintEventDispatcher.dispatch_sprint(
+        await SprintEventDispatcher.dispatch_sprint_event(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_COMPLETED
         )
         return Response(
