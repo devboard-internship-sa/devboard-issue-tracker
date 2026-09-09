@@ -1,0 +1,40 @@
+from integrations.client import IntegrationClient
+from integrations.schemas import (
+    EventType,
+    TeamMemberAddedPayload,
+)
+from teams.models import Team
+from users.models import User
+
+
+class TeamEventDispatcher:
+    @staticmethod
+    async def dispatch_team_member_added(
+        team: Team, inviter: User, invited: User, role: str
+    ) -> bool:
+        """Dispatches 'team.member_added' to notify the added team member."""
+        inviter_name = (
+            f"{inviter.first_name} {inviter.last_name}".strip() or inviter.username
+        )
+        invited_name = (
+            f"{invited.first_name} {invited.last_name}".strip() or invited.username
+        )
+
+        payload = TeamMemberAddedPayload(
+            team_id=str(team.id),
+            team_name=team.name,
+            role=role,
+            inviter_id=str(inviter.id),
+            inviter_name=inviter_name,
+            invited_id=str(invited.id),
+            invited_name=invited_name,
+            title=f"Added to {team.name} team",
+            body=f"{inviter_name} invited you to join the {team.name} team as a {role}.",
+        )
+
+        return await IntegrationClient.push_event(
+            event_type=EventType.TEAM_MEMBER_ADDED,
+            user_id=inviter.id,
+            recipient_ids=[invited.id],
+            payload=payload.model_dump(mode="json"),
+        )

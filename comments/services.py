@@ -8,7 +8,8 @@ from attachments.services import EntityAttachmentService
 from comments.models import Comment
 from comments.serializers import CommentCreateUpdateSerializer
 from comments.utils import extract_usernames
-from integrations.integration_service import IntegrationEventService
+from integrations.dispatchers import CommentEventDispatcher
+from integrations.schemas import EventType
 from shared.permissions.project_permissions import CanModerateComments
 from shared.repositories.comment_repository import CommentRepository
 from shared.repositories.ticket_repository import TicketRepository
@@ -38,6 +39,13 @@ class CommentService:
             content=serializer.validated_data["content"],
         )
 
+        await CommentEventDispatcher.dispatch_comment_event(
+            ticket=ticket,
+            author=author,
+            comment=comment,
+            event_type=EventType.COMMENT_CREATED,
+        )
+
         mentioned_usernames = extract_usernames(comment.content, author.username)
 
         if mentioned_usernames:
@@ -46,21 +54,12 @@ class CommentService:
             )
 
             if recipient_ids:
-                ticket_key = await TicketRepository.get_ticket_key(ticket.id)
-                author_name = (
-                    f"{author.first_name} {author.last_name}".strip() or author.username
-                )
-
-                await IntegrationEventService.dispatch_comment_mention(
-                    project_id=ticket.project_id,
-                    author_id=author.id,
-                    author_name=author_name,
+                await CommentEventDispatcher.dispatch_comment_event(
+                    ticket=ticket,
+                    author=author,
+                    comment=comment,
+                    event_type=EventType.COMMENT_MENTIONED,
                     recipient_ids=recipient_ids,
-                    ticket_id=ticket.id,
-                    ticket_key=ticket_key,
-                    ticket_title=ticket.title,
-                    comment_id=comment.id,
-                    comment_content=comment.content,
                 )
 
         return comment
@@ -112,21 +111,12 @@ class CommentService:
                 )
 
                 if recipient_ids:
-                    ticket_key = await TicketRepository.get_ticket_key(ticket.id)
-                    author_name = (
-                        f"{user.first_name} {user.last_name}".strip() or user.username
-                    )
-
-                    await IntegrationEventService.dispatch_comment_mention(
-                        project_id=ticket.project_id,
-                        author_id=user.id,
-                        author_name=author_name,
+                    await CommentEventDispatcher.dispatch_comment_event(
+                        ticket=ticket,
+                        author=user,
+                        comment=comment,
+                        event_type=EventType.COMMENT_MENTIONED,
                         recipient_ids=recipient_ids,
-                        ticket_id=ticket.id,
-                        ticket_key=ticket_key,
-                        ticket_title=ticket.title,
-                        comment_id=comment.id,
-                        comment_content=new_content,
                     )
 
         return comment

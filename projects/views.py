@@ -246,6 +246,7 @@ class MembersView(AsyncAPIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         await ProjectService.add_member_to_project(
+            inviter=request.user,
             project_id=project_id,
             user_id=serializer.validated_data["user_id"],
             role=serializer.validated_data["role"],

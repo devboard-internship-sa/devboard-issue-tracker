@@ -2,6 +2,7 @@ import asyncio
 
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
+from integrations.dispatchers import TeamEventDispatcher
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
@@ -19,7 +20,7 @@ class TeamService:
 
     @staticmethod
     async def add_member_to_team(
-        team_id: str, user_id: str, role: str = TeamRole.MEMBER
+        inviter: User, team_id: str, user_id: str, role: str = TeamRole.MEMBER
     ):
         """Validates user existence & membership rules before adding them to a team."""
         user = await UserRepository.get_by_id(user_id)
@@ -41,6 +42,10 @@ class TeamService:
 
         membership = await TeamRepository.add_team_membership(
             team=team, user=user, role=role
+        )
+
+        await TeamEventDispatcher.dispatch_team_member_added(
+            team=team, inviter=inviter, invited=user, role=role
         )
 
         email_payload = {

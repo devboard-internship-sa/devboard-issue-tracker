@@ -2,18 +2,23 @@ import asyncio
 
 from rest_framework.exceptions import NotFound, ValidationError
 
+from integrations.dispatchers import ProjectEventDispatcher
 from projects.models import ProjectRole
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.serializers.email import ResourceType
 from shared.services.email_dispatcher import send_email_with_retry
+from users.models import User
 
 
 class ProjectService:
     @staticmethod
     async def add_member_to_project(
-        project_id: str, user_id: str, role: str = ProjectRole.CONTRIBUTOR
+        inviter: User,
+        project_id: str,
+        user_id: str,
+        role: str = ProjectRole.CONTRIBUTOR,
     ):
         """Validates user existence & membership rules before adding them to a project."""
         if role == ProjectRole.OWNER:
@@ -47,6 +52,10 @@ class ProjectService:
 
         membership = await ProjectRepository.add_project_membership(
             project=project, user=user, role=role
+        )
+
+        await ProjectEventDispatcher.dispatch_project_member_added(
+            project=project, inviter=inviter, invited=user, role=role
         )
 
         email_payload = {
