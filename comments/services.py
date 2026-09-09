@@ -72,7 +72,8 @@ class CommentService:
         data: dict,
         view,
     ) -> Comment:
-        """Validates comment existence, checks edit permissions and updates content."""
+        """Validates comment existence, checks edit permissions and updates content
+        and notifies new mentions."""
         comment = await CommentRepository.get_by_id(comment_id)
         if not comment:
             raise NotFound({"message": "Comment not found"})
@@ -86,12 +87,48 @@ class CommentService:
                 {"message": "You do not have permission to edit this comment"}
             )
 
-        serializer = CommentCreateUpdateSerializer(comment, data=data, partial=True)
+        # Extract mentions before updating
+        mentioned_usernames_before = extract_usernames(comment.content, user.username)
 
+        serializer = CommentCreateUpdateSerializer(comment, data=data, partial=True)
         if not await sync_to_async(serializer.is_valid)():
             raise ValidationError(serializer.errors)
 
+        new_content = serializer.validated_data.get("content", comment.content)
+
         await sync_to_async(serializer.save)()
+
+        # Extract mentions after updating and dispatch events if new users are mentioned
+        mentioned_usernames_after = extract_usernames(new_content, user.username)
+        newly_mentioned = list(mentioned_usernames_after - mentioned_usernames_before)
+
+        if newly_mentioned:
+            ticket = await TicketRepository.get_by_id(comment.ticket_id, simple=True)
+            if ticket:
+                recipient_ids = (
+                    await UserRepository.get_user_ids_by_usernames_from_project(
+                        newly_mentioned, ticket.project_id
+                    )
+                )
+
+                if recipient_ids:
+                    ticket_key = await TicketRepository.get_ticket_key(ticket.id)
+                    author_name = (
+                        f"{user.first_name} {user.last_name}".strip() or user.username
+                    )
+
+                    await IntegrationEventService.dispatch_comment_mention(
+                        project_id=ticket.project_id,
+                        author_id=user.id,
+                        author_name=author_name,
+                        recipient_ids=recipient_ids,
+                        ticket_id=ticket.id,
+                        ticket_key=ticket_key,
+                        ticket_title=ticket.title,
+                        comment_id=comment.id,
+                        comment_content=new_content,
+                    )
+
         return comment
 
     @staticmethod
