@@ -10,7 +10,7 @@ from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
 from shared.repositories.ticket_repository import TicketRepository
-from tickets.models import Ticket, TicketStatus
+from tickets.models import Ticket
 from users.models import User
 
 
@@ -78,7 +78,7 @@ class TicketService:
 
         if ticket.assignee and ticket.assignee_id != user.id:
             await TicketEventDispatcher.dispatch_ticket_assigned(
-                ticket=ticket, actor=user, assignee=ticket.assignee
+                tickets=[ticket], actor=user, assignee=ticket.assignee
             )
 
         return ticket
@@ -132,6 +132,7 @@ class TicketService:
         )
 
         items = []
+        assigned_tickets = []
         for ticket in updated_tickets:
             ticket_id = str(ticket.id)
             old_state = old_ticket_map.get(ticket_id, {})
@@ -155,31 +156,22 @@ class TicketService:
                         ticket_id=ticket_id,
                         ticket_key=f"{project_key}-{ticket.number}",
                         story_points=ticket.story_points,
+                        closed_at=ticket.closed_at,
                         changes=ticket_changes,
                     )
                 )
 
-            # Check and dispatch individual assignee notification
+            # Collect newly assigned tickets for batch notification
             if "assignee_id" in ticket_changes and ticket_changes["assignee_id"].new:
                 if ticket.assignee and ticket.assignee_id != actor.id:
-                    await TicketEventDispatcher.dispatch_ticket_assigned(
-                        ticket=ticket,
-                        actor=actor,
-                        assignee=ticket.assignee,
-                    )
+                    assigned_tickets.append(ticket)
 
-            # Check and dispatch ticket completion event for analytics/burndown
-            if (
-                "status" in ticket_changes
-                and ticket_changes["status"].new == TicketStatus.DONE
-            ):
-                old_status = ticket_changes["status"].old
-                if old_status != TicketStatus.DONE:
-                    await TicketEventDispatcher.dispatch_ticket_completed(
-                        ticket=ticket,
-                        actor=actor,
-                        old_status=old_status,
-                    )
+        if assigned_tickets and assigned_tickets[0].assignee:
+            await TicketEventDispatcher.dispatch_ticket_assigned(
+                tickets=assigned_tickets,
+                actor=actor,
+                assignee=assigned_tickets[0].assignee,
+            )
 
         if items:
             await TicketEventDispatcher.dispatch_ticket_bulk_updated(
@@ -258,15 +250,9 @@ class TicketService:
         if "assignee_id" in changes and changes["assignee_id"].new:
             if updated_ticket.assignee and updated_ticket.assignee_id != user.id:
                 await TicketEventDispatcher.dispatch_ticket_assigned(
-                    ticket=updated_ticket,
+                    tickets=[updated_ticket],
                     actor=user,
                     assignee=updated_ticket.assignee,
-                )
-
-        if "status" in changes and changes["status"].new == TicketStatus.DONE:
-            if changes["status"].old != TicketStatus.DONE:
-                await TicketEventDispatcher.dispatch_ticket_completed(
-                    ticket=updated_ticket, actor=user, old_status=changes["status"].old
                 )
 
         return updated_ticket

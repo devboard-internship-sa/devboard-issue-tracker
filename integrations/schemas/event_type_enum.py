@@ -10,7 +10,6 @@ class EventType(StrEnum):
 
     # --- Ticket Events ---
     TICKET_CREATED = "ticket.created"
-    TICKET_COMPLETED = "ticket.completed"
     TICKET_DELETED = "ticket.deleted"
     TICKET_ASSIGNED = "ticket.assigned"
     TICKET_UPDATED = "ticket.updated"
