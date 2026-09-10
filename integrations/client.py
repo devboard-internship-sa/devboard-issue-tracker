@@ -16,6 +16,7 @@ class IntegrationClient:
     async def push_event(
         event_type: str,
         payload: Dict[str, Any],
+        team_id: Optional[uuid.UUID | str] = None,
         project_id: Optional[uuid.UUID | str] = None,
         user_id: Optional[uuid.UUID | str] = None,
         recipient_ids: Optional[List[uuid.UUID | str]] = None,
@@ -25,6 +26,7 @@ class IntegrationClient:
         try:
             event = IntegrationEventEnvelope(
                 event_type=event_type,
+                team_id=team_id,
                 project_id=project_id,
                 user_id=user_id,
                 recipient_ids=recipient_ids or [],

@@ -9,6 +9,7 @@ class IntegrationEventEnvelope(BaseModel):
 
     event_type: str
     payload: Dict[str, Any]
+    team_id: Optional[uuid.UUID] = None
     project_id: Optional[uuid.UUID] = None
     user_id: Optional[uuid.UUID] = None
     recipient_ids: List[uuid.UUID] = Field(default_factory=list)

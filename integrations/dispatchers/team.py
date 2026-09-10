@@ -1,7 +1,7 @@
 import string
-from integrations.dispatchers import BaseEventDispatcher
 
 from integrations.client import IntegrationClient
+from integrations.dispatchers import BaseEventDispatcher
 from integrations.schemas import (
     EventType,
     TeamMemberAddedPayload,
@@ -18,7 +18,7 @@ class TeamEventDispatcher:
         """Dispatches 'team.member_added' to notify the added team member."""
         inviter_name = BaseEventDispatcher.get_user_display_name(inviter, True)
         invited_name = BaseEventDispatcher.get_user_display_name(invited, True)
-        
+
         formatted_team = string.capwords(team.name)
 
         payload = TeamMemberAddedPayload(
@@ -35,6 +35,7 @@ class TeamEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TEAM_MEMBER_ADDED,
+            team_id=team.id,
             user_id=inviter.id,
             recipient_ids=[invited.id],
             payload=payload.model_dump(mode="json"),
