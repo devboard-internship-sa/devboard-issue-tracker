@@ -54,6 +54,7 @@ class TicketUpdatedPayload(BaseTicketPayload):
     changes: Dict[str, FieldChangePayload] = Field(default_factory=dict)
     parent_id: Optional[str] = None
     parent_key: Optional[str] = None
+    closed_at: Optional[datetime | str] = None
 
 
 class TicketDeletedPayload(BaseTicketPayload):
@@ -63,28 +64,48 @@ class TicketDeletedPayload(BaseTicketPayload):
     status: str
 
 
-class TicketCompletedPayload(BaseTicketPayload):
-    """Payload for 'ticket.completed' event (burndown charts & velocity tracking)."""
-
-    ticket_type: str
-    priority: str
-    old_status: str
-    new_status: str = "done"
-    story_points: Optional[int] = None
-    assignee_id: Optional[str] = None
-    assignee_name: Optional[str] = None
-    sprint_id: Optional[str] = None
-    sprint_name: Optional[str] = None
-    closed_at: datetime | str
+class AssignedTicketItem(BaseModel):
+    ticket_id: str
+    ticket_key: str
+    ticket_title: str
+    ticket_type: Optional[str] = None
+    priority: Optional[str] = None
 
 
-class TicketAssignedPayload(BaseTicketPayload):
-    """Payload for 'ticket.assigned' event targeting individual user notifications."""
+class TicketAssignedPayload(BaseModel):
+    """Payload for 'ticket.assigned' targeting single or bulk assignment notifications."""
 
+    project_id: str
+    project_name: Optional[str] = None
+    actor_id: str
+    actor_name: str
     assigned_to_user_id: str
     assigned_to_name: str
     assigned_to_email: Optional[str] = None
     assigned_to_discord_id: Optional[str] = None
     assigned_to_slack_id: Optional[str] = None
-    ticket_type: Optional[str] = None
-    priority: Optional[str] = None
+    tickets: List[AssignedTicketItem] = Field(default_factory=list)
+    title: str
+    body: str
+
+
+class TicketItemChangePayload(BaseModel):
+    ticket_id: str
+    ticket_key: str
+    story_points: Optional[int] = None
+    closed_at: Optional[datetime | str] = None
+    changes: Dict[str, FieldChangePayload]
+
+
+class TicketBulkUpdatedPayload(BaseModel):
+    """Payload for 'ticket.bulk_updated' event with per-ticket diff tracking."""
+
+    project_id: str
+    project_name: Optional[str] = None
+    actor_id: str
+    actor_name: str
+    affected_count: int
+    applied_updates: Dict[str, Any]
+    items: List[TicketItemChangePayload]
+    title: str
+    body: str

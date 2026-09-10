@@ -10,13 +10,8 @@ class EventType(StrEnum):
 
     # --- Ticket Events ---
     TICKET_CREATED = "ticket.created"
-    TICKET_STATUS_CHANGED = "ticket.status_changed"
-    TICKET_COMPLETED = "ticket.completed"
-    TICKET_MOVED_TO_BACKLOG = "ticket.moved_to_backlog"
-    TICKET_ADDED_TO_SPRINT = "ticket.added_to_sprint"
     TICKET_DELETED = "ticket.deleted"
     TICKET_ASSIGNED = "ticket.assigned"
-    TICKET_UNASSIGNED = "ticket.unassigned"
     TICKET_UPDATED = "ticket.updated"
     TICKET_BULK_UPDATED = "ticket.bulk_updated"
 

@@ -3,11 +3,11 @@ from typing import List, Optional
 
 from comments.models import Comment
 from integrations.client import IntegrationClient
+from integrations.dispatchers import BaseEventDispatcher
 from integrations.schemas import (
     CommentPayload,
     EventType,
 )
-from shared.repositories.ticket_repository import TicketRepository
 from tickets.models import Ticket
 from users.models import User
 
@@ -25,10 +25,8 @@ class CommentEventDispatcher:
         if event_type == EventType.COMMENT_MENTIONED and not recipient_ids:
             return False
 
-        ticket_key = await TicketRepository.get_ticket_key(ticket.id)
-        author_name = (
-            f"{author.first_name} {author.last_name}".strip() or author.username
-        )
+        ticket_key = await BaseEventDispatcher.resolve_ticket_key(ticket)
+        author_name = BaseEventDispatcher.get_user_display_name(author, True)
 
         if event_type == EventType.COMMENT_MENTIONED:
             title = f"New mention in {ticket_key}"

@@ -6,12 +6,14 @@ from integrations.schemas.project_schemas import ProjectMemberAddedPayload
 from integrations.schemas.sprint_schemas import SprintPayload
 from integrations.schemas.team_schemas import TeamMemberAddedPayload
 from integrations.schemas.ticket_schemas import (
+    AssignedTicketItem,
     BaseTicketPayload,
     FieldChangePayload,
     TicketAssignedPayload,
-    TicketCompletedPayload,
+    TicketBulkUpdatedPayload,
     TicketCreatedPayload,
     TicketDeletedPayload,
+    TicketItemChangePayload,
     TicketLabelPayload,
     TicketUpdatedPayload,
 )
@@ -30,6 +32,8 @@ __all__ = [
     "TicketDeletedPayload",
     "TicketLabelPayload",
     "FieldChangePayload",
-    "TicketCompletedPayload",
     "TicketAssignedPayload",
+    "TicketItemChangePayload",
+    "TicketBulkUpdatedPayload",
+    "AssignedTicketItem",
 ]

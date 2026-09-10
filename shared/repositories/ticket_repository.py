@@ -265,7 +265,7 @@ class TicketRepository:
 
     @staticmethod
     async def validate_tickets_exist(
-        project_id: str | uuid.UUID, ticket_ids: list[str | uuid.UUID]
+        project_id: str | uuid.UUID, ticket_ids: List[str | uuid.UUID]
     ) -> bool:
         """Returns True if ALL provided tickets IDs exist in the project."""
         if not ticket_ids:
@@ -279,6 +279,20 @@ class TicketRepository:
         ).acount()
 
         return count == len(unique_ids)
+
+    @staticmethod
+    async def get_snapshots_for_bulk_update(
+        project_id: str | uuid.UUID,
+        ticket_ids: List[str | uuid.UUID],
+    ) -> Dict[str, Dict[str, Any]]:
+        """Returns a lookup dictionary mapping ticket_id (str) -> dict of tracked fields."""
+        queryset = Ticket.objects.filter(
+            pk__in=ticket_ids,
+            project_id=project_id,
+            deleted_at__isnull=True,
+        ).values("id", "status", "assignee_id", "sprint_id")
+
+        return {str(row["id"]): row async for row in queryset}
 
     @staticmethod
     def _get_cascade_ticket_ids(root_ticket_id: uuid.UUID | str) -> List[uuid.UUID]:

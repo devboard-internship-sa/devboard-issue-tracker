@@ -1,4 +1,7 @@
+import string
+
 from integrations.client import IntegrationClient
+from integrations.dispatchers import BaseEventDispatcher
 from integrations.schemas import (
     EventType,
     SprintPayload,
@@ -14,7 +17,7 @@ class SprintEventDispatcher:
         sprint: Sprint, actor: User, event_type: EventType
     ) -> bool:
         """Dispatches all sprint lifecycle events: created, started, completed, deleted."""
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
 
         if event_type in (EventType.SPRINT_STARTED, EventType.SPRINT_COMPLETED):
             recipient_ids = await ProjectRepository.get_member_ids(
@@ -25,18 +28,20 @@ class SprintEventDispatcher:
             recipient_ids = []
 
         action = event_type.value.split(".")[-1]
+        formatted_sprint = string.capwords(sprint.name)
+        formatted_project = string.capwords(sprint.project.name)
 
         payload = SprintPayload(
             project_id=str(sprint.project_id),
-            project_name=sprint.project.name,
+            project_name=formatted_project,
             sprint_id=str(sprint.id),
             sprint_name=sprint.name,
             actor_id=str(actor.id),
             actor_name=actor_name,
             start_date=sprint.start_date,
             end_date=sprint.end_date,
-            title=f"{sprint.name} {action}",
-            body=f"{actor_name} {action} {sprint.name} in project {sprint.project.name}.",
+            title=f"{formatted_sprint} {action}",
+            body=f"{actor_name} {action} {formatted_sprint} in project {formatted_project}.",
         )
 
         return await IntegrationClient.push_event(
