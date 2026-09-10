@@ -1,7 +1,9 @@
+import string
+
 from integrations.client import IntegrationClient
+from integrations.dispatchers import BaseEventDispatcher
 from integrations.schemas import EventType, LabelPayload
 from labels.models import Label
-from shared.repositories.ticket_repository import TicketRepository
 from tickets.models import Ticket
 from users.models import User
 
@@ -15,10 +17,10 @@ class LabelEventDispatcher:
         event_type: EventType,
     ) -> bool:
         """Dispatches label.added or label.removed events."""
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
+        ticket_key = await BaseEventDispatcher.resolve_ticket_key(ticket)
         action = "added to" if event_type == EventType.LABEL_ADDED else "removed from"
-
-        ticket_key = await TicketRepository.get_ticket_key(ticket.id)
+        formatted_label = string.capwords(label.name)
 
         payload = LabelPayload(
             project_id=str(ticket.project_id),
@@ -30,8 +32,8 @@ class LabelEventDispatcher:
             label_color=label.color,
             actor_id=str(actor.id),
             actor_name=actor_name,
-            title=f"Label {label.name} {action} {ticket_key}",
-            body=f"{actor_name} {event_type.value.split('.')[-1]} label '{label.name}' on {ticket_key}.",
+            title=f"Label {formatted_label} {action} {ticket_key}",
+            body=f"{actor_name} {event_type.value.split('.')[-1]} label '{formatted_label}' on {ticket_key}.",
         )
 
         return await IntegrationClient.push_event(

@@ -1,4 +1,7 @@
+import string
+
 from integrations.client import IntegrationClient
+from integrations.dispatchers import BaseEventDispatcher
 from integrations.schemas import (
     EventType,
     ProjectMemberAddedPayload,
@@ -13,12 +16,10 @@ class ProjectEventDispatcher:
         project: Project, inviter: User, invited: User, role: str
     ) -> bool:
         """Dispatches 'project.member_added' to notify the added project member."""
-        inviter_name = (
-            f"{inviter.first_name} {inviter.last_name}".strip() or inviter.username
-        )
-        invited_name = (
-            f"{invited.first_name} {invited.last_name}".strip() or invited.username
-        )
+        inviter_name = BaseEventDispatcher.get_user_display_name(inviter, True)
+        invited_name = BaseEventDispatcher.get_user_display_name(invited, True)
+
+        formatted_project = string.capwords(project.name)
 
         payload = ProjectMemberAddedPayload(
             project_id=str(project.id),
@@ -28,8 +29,8 @@ class ProjectEventDispatcher:
             inviter_name=inviter_name,
             invited_id=str(invited.id),
             invited_name=invited_name,
-            title=f"Added to {project.name} project",
-            body=f"{inviter_name} invited you to join the {project.name} project as a {role}.",
+            title=f"Added to {formatted_project} project",
+            body=f"{inviter_name} invited you to join the {formatted_project} project as a {role.capitalize()}.",
         )
 
         return await IntegrationClient.push_event(

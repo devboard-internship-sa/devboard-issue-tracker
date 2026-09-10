@@ -1,3 +1,6 @@
+import string
+from integrations.dispatchers import BaseEventDispatcher
+
 from integrations.client import IntegrationClient
 from integrations.schemas import (
     EventType,
@@ -13,12 +16,10 @@ class TeamEventDispatcher:
         team: Team, inviter: User, invited: User, role: str
     ) -> bool:
         """Dispatches 'team.member_added' to notify the added team member."""
-        inviter_name = (
-            f"{inviter.first_name} {inviter.last_name}".strip() or inviter.username
-        )
-        invited_name = (
-            f"{invited.first_name} {invited.last_name}".strip() or invited.username
-        )
+        inviter_name = BaseEventDispatcher.get_user_display_name(inviter, True)
+        invited_name = BaseEventDispatcher.get_user_display_name(invited, True)
+        
+        formatted_team = string.capwords(team.name)
 
         payload = TeamMemberAddedPayload(
             team_id=str(team.id),
@@ -28,8 +29,8 @@ class TeamEventDispatcher:
             inviter_name=inviter_name,
             invited_id=str(invited.id),
             invited_name=invited_name,
-            title=f"Added to {team.name} team",
-            body=f"{inviter_name} invited you to join the {team.name} team as a {role}.",
+            title=f"Added to {formatted_team} team",
+            body=f"{inviter_name} invited you to join the {formatted_team} team as a {role.capitalize()}.",
         )
 
         return await IntegrationClient.push_event(

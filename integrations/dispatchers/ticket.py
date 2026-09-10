@@ -2,6 +2,7 @@ import uuid
 from typing import Any, Dict, List
 
 from integrations.client import IntegrationClient
+from integrations.dispatchers import BaseEventDispatcher
 from integrations.schemas import (
     AssignedTicketItem,
     EventType,
@@ -14,7 +15,6 @@ from integrations.schemas import (
     TicketUpdatedPayload,
 )
 from shared.repositories.project_repository import ProjectRepository
-from shared.repositories.ticket_repository import TicketRepository
 from tickets.models import Ticket
 from users.models import User
 
@@ -23,13 +23,8 @@ class TicketEventDispatcher:
     @staticmethod
     async def dispatch_ticket_created(ticket: Ticket, actor: User) -> bool:
         """Dispatches the 'ticket.created' event."""
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
-        ticket_key = (
-            await TicketRepository.get_ticket_key(ticket.id)
-            or f"Ticket-{ticket.number}"
-        )
-
-        project_name = ticket.project.name
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
+        ticket_key = await BaseEventDispatcher.resolve_ticket_key(ticket)
 
         sprint_name = None
         if ticket.sprint_id and hasattr(ticket, "sprint") and ticket.sprint:
@@ -37,9 +32,8 @@ class TicketEventDispatcher:
 
         assignee_name = None
         if ticket.assignee_id and hasattr(ticket, "assignee") and ticket.assignee:
-            assignee_name = (
-                f"{ticket.assignee.first_name} {ticket.assignee.last_name}".strip()
-                or ticket.assignee.username
+            assignee_name = BaseEventDispatcher.get_user_display_name(
+                ticket.assignee, True
             )
 
         labels_payload = [
@@ -53,7 +47,7 @@ class TicketEventDispatcher:
 
         payload = TicketCreatedPayload(
             project_id=str(ticket.project_id),
-            project_name=project_name,
+            project_name=ticket.project.name,
             ticket_id=str(ticket.id),
             ticket_key=ticket_key,
             ticket_title=ticket.title,
@@ -91,18 +85,15 @@ class TicketEventDispatcher:
         if not changes:
             return False
 
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
-        ticket_key = (
-            await TicketRepository.get_ticket_key(ticket.id)
-            or f"Ticket-{ticket.number}"
-        )
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
+        ticket_key = await BaseEventDispatcher.resolve_ticket_key(ticket)
 
-        project_name = ticket.project.name if ticket.project_id else None
-        changed_fields_str = ", ".join(changes.keys())
+        project_name = BaseEventDispatcher.get_project_name(ticket)
+        changed_fields_str = ", ".join(k.replace("_", " ") for k in changes.keys())
 
         parent_key = None
         if ticket.parent_id:
-            parent_key = await TicketRepository.get_ticket_key(ticket.parent_id)
+            parent_key = await BaseEventDispatcher.resolve_ticket_key(ticket.parent)
 
         payload = TicketUpdatedPayload(
             project_id=str(ticket.project_id),
@@ -131,13 +122,10 @@ class TicketEventDispatcher:
     @staticmethod
     async def dispatch_ticket_deleted(ticket: Ticket, actor: User) -> bool:
         """Dispatches the 'ticket.deleted' event."""
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
-        ticket_key = (
-            await TicketRepository.get_ticket_key(ticket.id)
-            or f"Ticket-{ticket.number}"
-        )
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
+        ticket_key = await BaseEventDispatcher.resolve_ticket_key(ticket)
 
-        project_name = ticket.project.name
+        project_name = BaseEventDispatcher.get_project_name(ticket)
 
         payload = TicketDeletedPayload(
             project_id=str(ticket.project_id),
@@ -171,25 +159,18 @@ class TicketEventDispatcher:
         if not tickets:
             return False
 
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
-        assignee_name = (
-            f"{assignee.first_name} {assignee.last_name}".strip() or assignee.username
-        )
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
+        assignee_name = BaseEventDispatcher.get_user_display_name(assignee, True)
 
-        project_name = (
-            tickets[0].project.name
-            if tickets[0].project_id and hasattr(tickets[0], "project")
-            else None
-        )
+        first_ticket = tickets[0]
 
         ticket_items = []
-
         for ticket in tickets:
-            ticket_key = f"{ticket.project.key}-{ticket.number}"
+            project_key = getattr(getattr(ticket, "project", None), "key", "Ticket")
             ticket_items.append(
                 AssignedTicketItem(
                     ticket_id=str(ticket.id),
-                    ticket_key=ticket_key,
+                    ticket_key=f"{project_key}-{ticket.number}",
                     ticket_title=ticket.title,
                     ticket_type=ticket.type,
                     priority=ticket.priority,
@@ -197,9 +178,10 @@ class TicketEventDispatcher:
             )
 
         count = len(ticket_items)
+
         if count == 1:
             item = ticket_items[0]
-            title = "Ticket assigned"
+            title = f"Assigned to {item.ticket_key}"
             body = f"{actor_name} assigned ticket [{item.ticket_key}] {item.ticket_title} to you."
         else:
             keys_preview = ", ".join(
@@ -207,12 +189,12 @@ class TicketEventDispatcher:
             )
             if count > 5:
                 keys_preview += f" +{count - 5} more"
-            title = f"{count} tickets assigned"
+            title = f"Assigned to {count} tickets"
             body = f"{actor_name} assigned {count} tickets to you: {keys_preview}."
 
         payload = TicketAssignedPayload(
-            project_id=str(tickets[0].project_id),
-            project_name=project_name,
+            project_id=str(first_ticket.project_id),
+            project_name=first_ticket.project.name,
             actor_id=str(actor.id),
             actor_name=actor_name,
             assigned_to_user_id=str(assignee.id),
@@ -227,7 +209,7 @@ class TicketEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TICKET_ASSIGNED,
-            project_id=tickets[0].project_id,
+            project_id=first_ticket.project_id,
             user_id=actor.id,
             recipient_ids=[assignee.id],
             payload=payload.model_dump(mode="json"),
@@ -244,12 +226,14 @@ class TicketEventDispatcher:
         if not items:
             return False
 
-        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
+        actor_name = BaseEventDispatcher.get_user_display_name(actor, True)
 
         project = await ProjectRepository.get_by_id(project_id)
         project_name = project.name if project else None
 
-        updated_fields_str = ", ".join(applied_updates.keys())
+        updated_fields_str = ", ".join(
+            k.replace("_", " ") for k in applied_updates.keys()
+        )
 
         clean_applied_updates = {
             k: str(v) if isinstance(v, uuid.UUID) else v
@@ -264,7 +248,7 @@ class TicketEventDispatcher:
             affected_count=len(items),
             applied_updates=clean_applied_updates,
             items=items,
-            title=f"Bulk updated {len(items)} tickets",
+            title=f"Bulk Updated {len(items)} tickets",
             body=f"{actor_name} updated {updated_fields_str} across {len(items)} tickets.",
         )
 
