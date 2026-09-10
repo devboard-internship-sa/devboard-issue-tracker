@@ -88,3 +88,24 @@ class TicketAssignedPayload(BaseTicketPayload):
     assigned_to_slack_id: Optional[str] = None
     ticket_type: Optional[str] = None
     priority: Optional[str] = None
+
+
+class TicketItemChangePayload(BaseModel):
+    ticket_id: str
+    ticket_key: str
+    story_points: Optional[int] = None
+    changes: Dict[str, FieldChangePayload]
+
+
+class TicketBulkUpdatedPayload(BaseModel):
+    """Payload for 'ticket.bulk_updated' event with per-ticket diff tracking."""
+
+    project_id: str
+    project_name: Optional[str] = None
+    actor_id: str
+    actor_name: str
+    affected_count: int
+    applied_updates: Dict[str, Any]
+    items: List[TicketItemChangePayload]
+    title: str
+    body: str

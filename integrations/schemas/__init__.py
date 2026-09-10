@@ -9,9 +9,11 @@ from integrations.schemas.ticket_schemas import (
     BaseTicketPayload,
     FieldChangePayload,
     TicketAssignedPayload,
+    TicketBulkUpdatedPayload,
     TicketCompletedPayload,
     TicketCreatedPayload,
     TicketDeletedPayload,
+    TicketItemChangePayload,
     TicketLabelPayload,
     TicketUpdatedPayload,
 )
@@ -32,4 +34,6 @@ __all__ = [
     "FieldChangePayload",
     "TicketCompletedPayload",
     "TicketAssignedPayload",
+    "TicketItemChangePayload",
+    "TicketBulkUpdatedPayload",
 ]

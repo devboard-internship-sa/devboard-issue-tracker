@@ -5,7 +5,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from attachments.services import EntityAttachmentService
 from integrations.dispatchers import TicketEventDispatcher
-from integrations.schemas import FieldChangePayload
+from integrations.schemas import FieldChangePayload, TicketItemChangePayload
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
@@ -100,7 +100,7 @@ class TicketService:
 
     @staticmethod
     async def bulk_update_tickets(
-        project_id: str | uuid.UUID, data: Dict[str, Any]
+        project_id: str | uuid.UUID, data: Dict[str, Any], actor: User
     ) -> List[Ticket]:
         """Validates existence and project associations, then bulk updates tickets."""
         update_data = data.copy()
@@ -121,11 +121,75 @@ class TicketService:
             project_id=project_id, data=update_data
         )
 
-        return await TicketRepository.bulk_update(
+        old_ticket_map = await TicketRepository.get_snapshots_for_bulk_update(
+            project_id=project_id, ticket_ids=ticket_ids
+        )
+
+        updated_tickets = await TicketRepository.bulk_update(
             project_id=project_id,
             ticket_ids=ticket_ids,
             update_data=update_data,
         )
+
+        items = []
+        for ticket in updated_tickets:
+            ticket_id = str(ticket.id)
+            old_state = old_ticket_map.get(ticket_id, {})
+
+            ticket_changes = {}
+
+            # Calculate diffs for all updated fields
+            for field, new_val in update_data.items():
+                old_val = old_state.get(field)
+
+                old_cmp = str(old_val) if isinstance(old_val, uuid.UUID) else old_val
+                new_cmp = str(new_val) if isinstance(new_val, uuid.UUID) else new_val
+
+                if old_cmp != new_cmp:
+                    ticket_changes[field] = FieldChangePayload(old=old_cmp, new=new_cmp)
+
+            if ticket_changes:
+                project_key = ticket.project.key
+                items.append(
+                    TicketItemChangePayload(
+                        ticket_id=ticket_id,
+                        ticket_key=f"{project_key}-{ticket.number}",
+                        story_points=ticket.story_points,
+                        changes=ticket_changes,
+                    )
+                )
+
+            # Check and dispatch individual assignee notification
+            if "assignee_id" in ticket_changes and ticket_changes["assignee_id"].new:
+                if ticket.assignee and ticket.assignee_id != actor.id:
+                    await TicketEventDispatcher.dispatch_ticket_assigned(
+                        ticket=ticket,
+                        actor=actor,
+                        assignee=ticket.assignee,
+                    )
+
+            # Check and dispatch ticket completion event for analytics/burndown
+            if (
+                "status" in ticket_changes
+                and ticket_changes["status"].new == TicketStatus.DONE
+            ):
+                old_status = ticket_changes["status"].old
+                if old_status != TicketStatus.DONE:
+                    await TicketEventDispatcher.dispatch_ticket_completed(
+                        ticket=ticket,
+                        actor=actor,
+                        old_status=old_status,
+                    )
+
+        if items:
+            await TicketEventDispatcher.dispatch_ticket_bulk_updated(
+                project_id=project_id,
+                actor=actor,
+                applied_updates=update_data,
+                items=items,
+            )
+
+        return updated_tickets
 
     @staticmethod
     async def soft_delete_ticket(ticket_id: str | uuid.UUID, actor: User) -> None:
@@ -200,8 +264,9 @@ class TicketService:
                 )
 
         if "status" in changes and changes["status"].new == TicketStatus.DONE:
-            await TicketEventDispatcher.dispatch_ticket_completed(
-                ticket=updated_ticket, actor=user, old_status=changes["status"].old
-            )
+            if changes["status"].old != TicketStatus.DONE:
+                await TicketEventDispatcher.dispatch_ticket_completed(
+                    ticket=updated_ticket, actor=user, old_status=changes["status"].old
+                )
 
         return updated_ticket

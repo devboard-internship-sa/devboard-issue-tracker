@@ -1,16 +1,20 @@
+import uuid
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, List
 
 from integrations.client import IntegrationClient
 from integrations.schemas import (
     EventType,
     TicketAssignedPayload,
+    TicketBulkUpdatedPayload,
     TicketCompletedPayload,
     TicketCreatedPayload,
     TicketDeletedPayload,
+    TicketItemChangePayload,
     TicketLabelPayload,
     TicketUpdatedPayload,
 )
+from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
 from tickets.models import Ticket
 from users.models import User
@@ -256,6 +260,49 @@ class TicketEventDispatcher:
             event_type=EventType.TICKET_ASSIGNED,
             project_id=ticket.project_id,
             user_id=actor.id,
-            recipient_ids=[assignee.id], 
+            recipient_ids=[assignee.id],
+            payload=payload.model_dump(mode="json"),
+        )
+
+    @staticmethod
+    async def dispatch_ticket_bulk_updated(
+        project_id: str | uuid.UUID,
+        actor: User,
+        applied_updates: Dict[str, Any],
+        items: List[TicketItemChangePayload],
+    ) -> bool:
+        """Dispatches the 'ticket.bulk_updated' event carrying per-ticket diffs for analytics."""
+        if not items:
+            return False
+
+        actor_name = f"{actor.first_name} {actor.last_name}".strip() or actor.username
+
+        project = await ProjectRepository.get_by_id(project_id)
+        project_name = project.name if project else None
+
+        updated_fields_str = ", ".join(applied_updates.keys())
+
+        clean_applied_updates = {
+            k: str(v) if isinstance(v, uuid.UUID) else v
+            for k, v in applied_updates.items()
+        }
+
+        payload = TicketBulkUpdatedPayload(
+            project_id=str(project_id),
+            project_name=project_name,
+            actor_id=str(actor.id),
+            actor_name=actor_name,
+            affected_count=len(items),
+            applied_updates=clean_applied_updates,
+            items=items,
+            title=f"Bulk updated {len(items)} tickets",
+            body=f"{actor_name} updated {updated_fields_str} across {len(items)} tickets.",
+        )
+
+        return await IntegrationClient.push_event(
+            event_type=EventType.TICKET_BULK_UPDATED,
+            project_id=uuid.UUID(str(project_id)),
+            user_id=actor.id,
+            recipient_ids=[],
             payload=payload.model_dump(mode="json"),
         )

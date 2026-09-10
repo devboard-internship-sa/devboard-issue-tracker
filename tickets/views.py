@@ -95,6 +95,7 @@ class ProjectTicketsView(AsyncAPIView):
             updated_tickets = await TicketService.bulk_update_tickets(
                 project_id=project_id,
                 data=serializer.validated_data,
+                actor=request.user
             )
         except ValidationError as e:
             error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
