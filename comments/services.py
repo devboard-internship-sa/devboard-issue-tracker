@@ -25,7 +25,7 @@ class CommentService:
         data: dict,
     ) -> Comment:
         """Validates ticket existence, deserializes input and creates the comment."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
             raise NotFound({"message": "Ticket not found."})
 
@@ -102,7 +102,7 @@ class CommentService:
         newly_mentioned = list(mentioned_usernames_after - mentioned_usernames_before)
 
         if newly_mentioned:
-            ticket = await TicketRepository.get_by_id(comment.ticket_id, simple=True)
+            ticket = await TicketRepository.get_by_id(comment.ticket_id, simple=False)
             if ticket:
                 recipient_ids = (
                     await UserRepository.get_user_ids_by_usernames_from_project(

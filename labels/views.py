@@ -149,7 +149,7 @@ class TicketAddLabelView(AsyncAPIView):
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
             return Response(
                 {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND
@@ -186,7 +186,7 @@ class TicketDetachLabelView(AsyncAPIView):
     @extend_schema(responses={204: None})
     async def delete(self, request, ticket_id, label_id, format=None):
         """Remove a label from a ticket."""
-        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
+        ticket = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=False)
         if not ticket:
             return Response(
                 {"message": "Ticket not found."}, status=status.HTTP_404_NOT_FOUND

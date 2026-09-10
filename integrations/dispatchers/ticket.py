@@ -69,6 +69,7 @@ class TicketEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TICKET_CREATED,
+            team_id=ticket.project.team_id,
             project_id=ticket.project_id,
             user_id=actor.id,
             recipient_ids=[],
@@ -113,6 +114,7 @@ class TicketEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TICKET_UPDATED,
+            team_id=ticket.project.team_id,
             project_id=ticket.project_id,
             user_id=actor.id,
             recipient_ids=[],
@@ -143,6 +145,7 @@ class TicketEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TICKET_DELETED,
+            team_id=ticket.project.team_id,
             project_id=ticket.project_id,
             user_id=actor.id,
             recipient_ids=[],
@@ -209,6 +212,7 @@ class TicketEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TICKET_ASSIGNED,
+            team_id=first_ticket.project.team_id,
             project_id=first_ticket.project_id,
             user_id=actor.id,
             recipient_ids=[assignee.id],
@@ -254,6 +258,7 @@ class TicketEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.TICKET_BULK_UPDATED,
+            team_id=project.team_id,
             project_id=uuid.UUID(str(project_id)),
             user_id=actor.id,
             recipient_ids=[],

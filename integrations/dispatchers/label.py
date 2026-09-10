@@ -38,6 +38,7 @@ class LabelEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=event_type,
+            team_id=ticket.project.team_id,
             project_id=ticket.project_id,
             user_id=actor.id,
             recipient_ids=[],

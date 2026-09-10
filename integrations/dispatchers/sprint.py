@@ -46,6 +46,7 @@ class SprintEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=event_type,
+            team_id=sprint.project.team_id,
             project_id=sprint.project_id,
             user_id=actor.id,
             recipient_ids=recipient_ids,

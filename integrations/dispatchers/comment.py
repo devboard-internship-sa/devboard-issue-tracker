@@ -50,6 +50,7 @@ class CommentEventDispatcher:
         return await IntegrationClient.push_event(
             event_type=event_type,
             project_id=ticket.project_id,
+            team_id=ticket.project.team_id,
             user_id=author.id,
             recipient_ids=recipient_ids,
             payload=payload.model_dump(mode="json"),

@@ -35,6 +35,7 @@ class ProjectEventDispatcher:
 
         return await IntegrationClient.push_event(
             event_type=EventType.PROJECT_MEMBER_ADDED,
+            team_id=project.team_id,
             project_id=project.id,
             user_id=inviter.id,
             recipient_ids=[invited.id],
