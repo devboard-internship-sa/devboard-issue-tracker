@@ -40,6 +40,7 @@ class SprintEventDispatcher:
             actor_name=actor_name,
             start_date=sprint.start_date,
             end_date=sprint.end_date,
+            created_at=sprint.created_at,
             title=f"{formatted_sprint} {action}",
             body=f"{actor_name} {action} {formatted_sprint} in project {formatted_project}.",
         )

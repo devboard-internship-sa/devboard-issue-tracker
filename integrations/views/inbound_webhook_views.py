@@ -38,13 +38,15 @@ class InboundWebhooksListProxyView(AsyncAPIView):
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
+        validated_data = serializer.validated_data.copy()
+        validated_data["team_id"]=str(project.team_id)
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
         data, status_code = await ServiceClient.post(
             settings.DEVBOARD_INTEGRATIONS_URL,
             f"/api/projects/{project_id}/webhooks/inbound",
-            data=serializer.validated_data,
+            data=validated_data,
             headers=internal_headers,
         )
         return Response(data, status=status_code)

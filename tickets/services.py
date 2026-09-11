@@ -156,6 +156,8 @@ class TicketService:
                         ticket_id=ticket_id,
                         ticket_key=f"{project_key}-{ticket.number}",
                         story_points=ticket.story_points,
+                        created_at=ticket.created_at,
+                        updated_at=ticket.updated_at,
                         closed_at=ticket.closed_at,
                         changes=ticket_changes,
                     )
