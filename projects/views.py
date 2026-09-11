@@ -32,7 +32,7 @@ from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.services.logging import logger
-from shared.services.service_client import ServiceClient
+from shared.services.service_retry import call_service_with_retry
 
 
 class ProjectsView(AsyncAPIView):
@@ -172,22 +172,24 @@ class SingleProjectView(AsyncAPIView):
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        internal_headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-        }
-
-        cleanup_data, cleanup_status = await ServiceClient.post(
-            settings.DEVBOARD_INTEGRATIONS_URL,
-            f"/api/internal/projects/{project_id}/cleanup",
-            headers=internal_headers,
+        cleanup_data, cleanup_status = await call_service_with_retry(
+            base_url=settings.DEVBOARD_INTEGRATIONS_URL,
+            endpoint=f"/api/internal/projects/{project_id}/cleanup",
+            method="POST",
+            max_retries=3,
         )
 
         if cleanup_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
-            logger.warning(
-                "Integrations cleanup returned non-success status %s for project_id %s: %s",
-                cleanup_status,
+            logger.error(
+                "Integrations cleanup failed for project_id %s after retries. Aborting deletion: %s",
                 project_id,
                 cleanup_data,
+            )
+            return Response(
+                {
+                    "message": "Failed to clean up project integrations (webhooks/channels). Project deletion aborted."
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
             )
 
         deleted, file_ids = await ProjectRepository.soft_delete_project(
@@ -200,9 +202,8 @@ class SingleProjectView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await EntityAttachmentService.bulk_delete_files(
-            file_ids,
-        )
+        if file_ids:
+            await EntityAttachmentService.bulk_delete_files(file_ids)
 
         return Response(
             {"message": "Project deleted successfully"},

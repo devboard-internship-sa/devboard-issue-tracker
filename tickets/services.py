@@ -156,6 +156,8 @@ class TicketService:
                         ticket_id=ticket_id,
                         ticket_key=f"{project_key}-{ticket.number}",
                         story_points=ticket.story_points,
+                        created_at=ticket.created_at,
+                        updated_at=ticket.updated_at,
                         closed_at=ticket.closed_at,
                         changes=ticket_changes,
                     )
@@ -194,7 +196,8 @@ class TicketService:
         if not deleted:
             raise ValidationError({"message": "Failed to delete the ticket."})
 
-        await EntityAttachmentService.bulk_delete_files(file_ids)
+        if file_ids:
+            await EntityAttachmentService.bulk_delete_files(file_ids)
 
         await TicketEventDispatcher.dispatch_ticket_deleted(
             ticket=ticket,

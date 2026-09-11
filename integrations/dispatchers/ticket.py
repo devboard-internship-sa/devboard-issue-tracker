@@ -62,6 +62,7 @@ class TicketEventDispatcher:
             sprint_id=str(ticket.sprint_id) if ticket.sprint_id else None,
             sprint_name=sprint_name,
             parent_id=str(ticket.parent_id) if ticket.parent_id else None,
+            created_at=ticket.created_at,
             labels=labels_payload,
             title=f"Created {ticket_key}",
             body=f"{actor_name} created {ticket.type} {ticket_key}: '{ticket.title}'.",
@@ -107,6 +108,7 @@ class TicketEventDispatcher:
             changes=changes,
             parent_id=str(ticket.parent_id) if ticket.parent_id else None,
             parent_key=parent_key,
+            updated_at=ticket.updated_at,
             closed_at=ticket.closed_at,
             title=f"Updated {ticket_key}",
             body=f"{actor_name} updated {changed_fields_str} on {ticket_key}.",
@@ -139,6 +141,7 @@ class TicketEventDispatcher:
             actor_name=actor_name,
             ticket_type=ticket.type,
             status=ticket.status,
+            deleted_at=ticket.deleted_at,
             title=f"Deleted {ticket_key}",
             body=f"{actor_name} deleted {ticket.type} {ticket_key}: '{ticket.title}'.",
         )

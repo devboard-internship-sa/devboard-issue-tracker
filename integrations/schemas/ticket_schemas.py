@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -31,6 +31,7 @@ class BaseTicketPayload(BaseModel):
     actor_name: str
     title: str
     body: str
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class TicketCreatedPayload(BaseTicketPayload):
@@ -46,6 +47,7 @@ class TicketCreatedPayload(BaseTicketPayload):
     sprint_name: Optional[str] = None
     parent_id: Optional[str] = None
     labels: List[TicketLabelPayload] = Field(default_factory=list)
+    created_at: datetime
 
 
 class TicketUpdatedPayload(BaseTicketPayload):
@@ -54,6 +56,7 @@ class TicketUpdatedPayload(BaseTicketPayload):
     changes: Dict[str, FieldChangePayload] = Field(default_factory=dict)
     parent_id: Optional[str] = None
     parent_key: Optional[str] = None
+    updated_at: datetime
     closed_at: Optional[datetime | str] = None
 
 
@@ -62,6 +65,7 @@ class TicketDeletedPayload(BaseTicketPayload):
 
     ticket_type: str
     status: str
+    deleted_at: Optional[datetime] = None
 
 
 class AssignedTicketItem(BaseModel):
@@ -87,12 +91,15 @@ class TicketAssignedPayload(BaseModel):
     tickets: List[AssignedTicketItem] = Field(default_factory=list)
     title: str
     body: str
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class TicketItemChangePayload(BaseModel):
     ticket_id: str
     ticket_key: str
     story_points: Optional[int] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     closed_at: Optional[datetime | str] = None
     changes: Dict[str, FieldChangePayload]
 
@@ -109,3 +116,4 @@ class TicketBulkUpdatedPayload(BaseModel):
     items: List[TicketItemChangePayload]
     title: str
     body: str
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

@@ -2,13 +2,14 @@ import asyncio
 
 from rest_framework.exceptions import NotFound, ValidationError
 
+from devboard_issue_tracker.config import settings
 from integrations.dispatchers import ProjectEventDispatcher
 from projects.models import ProjectRole
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.serializers.email import ResourceType
-from shared.services.email_dispatcher import send_email_with_retry
+from shared.services.service_retry import call_service_with_retry
 from users.models import User
 
 
@@ -69,9 +70,11 @@ class ProjectService:
         }
 
         asyncio.create_task(
-            send_email_with_retry(
+            call_service_with_retry(
+                base_url=settings.DEVBOARD_EMAIL_URL,
                 endpoint="/api/email/member-assign",
-                payload=email_payload,
+                method="POST",
+                data=email_payload,
                 max_retries=3,
                 base_delay=1.0,
             )

@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SprintPayload(BaseModel):
@@ -15,5 +15,7 @@ class SprintPayload(BaseModel):
     actor_name: str
     start_date: Optional[datetime | str] = None
     end_date: Optional[datetime | str] = None
+    created_at: datetime
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     title: str
     body: str

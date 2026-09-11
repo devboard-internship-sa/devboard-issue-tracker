@@ -43,6 +43,8 @@ class CommentEventDispatcher:
             comment_content=comment.content,
             author_id=str(author.id),
             author_name=author_name,
+            created_at=comment.created_at,
+            updated_at=comment.updated_at,
             title=title,
             body=body,
         )

@@ -5,9 +5,12 @@ from asgiref.sync import sync_to_async
 from django.db import transaction
 from django.utils import timezone
 
-from attachments.models import EntityAttachment, EntityType
+from attachments.models import EntityType
 from comments.models import Comment
-from shared.repositories.attachment_repository import with_entity_attachments
+from shared.repositories.attachment_repository import (
+    EntityAttachmentRepository,
+    with_entity_attachments,
+)
 from shared.repositories.registry import register_repository
 from shared.repositories.user_repository import get_user_with_avatar_prefetch
 from users.models import User
@@ -46,7 +49,7 @@ class CommentRepository:
     @staticmethod
     async def soft_delete(comment_id: str | uuid.UUID) -> Tuple[bool, List[str]]:
         """
-        Atomically soft-deletes a comment and hard-deletes its EntityAttachment rows.
+        Atomically soft-deletes a comment and returns its associated attachment file_ids.
         """
 
         @sync_to_async
@@ -59,18 +62,9 @@ class CommentRepository:
                 if updated_count == 0:
                     return False, []
 
-                file_ids = list(
-                    EntityAttachment.objects.filter(
-                        entity_type=EntityType.COMMENT, entity_id=comment_id
-                    ).values_list("file_id", flat=True)
+                file_ids = EntityAttachmentRepository.get_file_ids_for_entities(
+                    EntityType.COMMENT, [comment_id]
                 )
-
-                if file_ids:
-                    EntityAttachment.objects.filter(
-                        entity_type=EntityType.COMMENT,
-                        entity_id=comment_id,
-                    ).delete()
-
                 return True, [str(fid) for fid in file_ids]
 
         return await _atomic_delete()

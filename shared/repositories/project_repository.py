@@ -193,8 +193,7 @@ class ProjectRepository:
             project_id__in=project_ids, deleted_at__isnull=True
         ).update(deleted_at=now)
 
-        # Hard delete local attachments for project, tickets, comments
-        return EntityAttachmentRepository.delete_attachments_for_entity_map(
+        return EntityAttachmentRepository.get_file_ids_for_entity_map(
             {
                 EntityType.PROJECT: project_ids,
                 EntityType.TICKET: ticket_ids,
@@ -208,8 +207,7 @@ class ProjectRepository:
     ) -> Tuple[bool, List[str]]:
         """
         Atomically soft-deletes a project and cascades to all its active tickets,
-        comments and sprints. Hard-deletes local EntityAttachment rows for the
-        project, tickets and comments
+        comments and sprints. 
         """
         now = timezone.now()
 

@@ -1,6 +1,7 @@
+from datetime import datetime, timezone
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class LabelPayload(BaseModel):
@@ -15,5 +16,6 @@ class LabelPayload(BaseModel):
     label_color: Optional[str] = None
     actor_id: str
     actor_name: str
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     title: str
     body: str

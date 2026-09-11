@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 
@@ -13,3 +15,6 @@ class CommentPayload(BaseModel):
     author_name: str
     title: str
     body: str
+    created_at: datetime
+    updated_at: datetime
+

@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from datetime import datetime, timezone
+
+from pydantic import BaseModel, Field
 
 
 class ProjectMemberAddedPayload(BaseModel):
@@ -11,5 +13,6 @@ class ProjectMemberAddedPayload(BaseModel):
     inviter_name: str
     invited_id: str
     invited_name: str
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     title: str
     body: str
