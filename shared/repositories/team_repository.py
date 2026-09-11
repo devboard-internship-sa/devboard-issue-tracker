@@ -120,8 +120,7 @@ class TeamRepository:
     @staticmethod
     async def soft_delete_team(team_id: str) -> Tuple[bool, List[str]]:
         """Atomically soft-deletes a team and cascades to all its active
-        projects, sprints, tickets and comments. Hard-deletes local EntityAttachment
-        rows for the team, project, tickets and comments"""
+        projects, sprints, tickets and comments. """
 
         now = timezone.now()
 
@@ -145,12 +144,10 @@ class TeamRepository:
                 if project_ids:
                     Project.objects.filter(id__in=project_ids).update(deleted_at=now)
 
-                # Delete team attachment + all child project contents
-                team_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entities(
-                        EntityType.TEAM, [team_id]
-                    )
+                team_file_ids = EntityAttachmentRepository.get_file_ids_for_entities(
+                    EntityType.TEAM, [team_id]
                 )
+
                 project_file_ids = ProjectRepository._soft_delete_projects_content(
                     project_ids, now
                 )

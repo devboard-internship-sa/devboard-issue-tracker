@@ -314,7 +314,6 @@ class TicketRepository:
         """
         Atomically soft-deletes a ticket and cascades the soft-deletion
         to all of its direct and indirect child tickets.
-        Hard-deletes all matching EntityAttachment rows.
         """
 
         @sync_to_async
@@ -342,16 +341,12 @@ class TicketRepository:
                         deleted_at=now, updated_at=now
                     )
 
-                # Delete local attachments for both tickets and comments
-                ticket_file_ids = (
-                    EntityAttachmentRepository.delete_attachments_for_entity_map(
-                        {
-                            EntityType.TICKET: ticket_ids,
-                            EntityType.COMMENT: comment_ids,
-                        }
-                    )
+                ticket_file_ids = EntityAttachmentRepository.get_file_ids_for_entity_map(
+                    {
+                        EntityType.TICKET: ticket_ids,
+                        EntityType.COMMENT: comment_ids,
+                    }
                 )
-
                 return True, ticket_file_ids
 
         return await _atomic_soft_delete()

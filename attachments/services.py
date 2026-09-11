@@ -11,10 +11,24 @@ from shared.repositories.attachment_repository import EntityAttachmentRepository
 from shared.services.entity_access import AttachmentAction, assert_entity_access
 from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
+from shared.services.service_retry import call_service_with_retry
 from users.models import User
 
 
 class EntityAttachmentService:
+    @staticmethod
+    async def _cleanup_unauthorized_file(file_id: uuid.UUID):
+        """Deletes the remote file if confirmation validation fails."""
+        try:
+            await call_service_with_retry(
+                base_url=settings.DEVBOARD_FILES_URL,
+                endpoint=f"/api/files/{file_id}",
+                method="DELETE",
+                max_retries=3,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to cleanup unauthorized file {file_id}: {e}")
+
     @staticmethod
     async def request_upload_url(
         user,
@@ -73,7 +87,19 @@ class EntityAttachmentService:
         uploader_id = response_data.get("uploader_id")
 
         if str(user.id) != str(uploader_id):
+            await EntityAttachmentService._cleanup_unauthorized_file(file_id)
             raise PermissionDenied("You can only confirm your own uploads.")
+
+        try:
+            await assert_entity_access(
+                user=user,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                action=AttachmentAction.UPLOAD,
+            )
+        except (PermissionDenied, NotFound) as err:
+            await EntityAttachmentService._cleanup_unauthorized_file(file_id)
+            raise err
 
         # Avatar replacement handling (clean up old avatar if exists)
         if entity_type == EntityType.USER:
@@ -82,10 +108,11 @@ class EntityAttachmentService:
             )
 
             if old_avatar and str(old_avatar.file_id) != str(file_id):
-                _, del_status = await ServiceClient.delete(
-                    settings.DEVBOARD_FILES_URL,
-                    f"/api/files/{str(old_avatar.file_id)}",
-                    headers=internal_headers,
+                _, del_status = await call_service_with_retry(
+                    base_url=settings.DEVBOARD_FILES_URL,
+                    endpoint=f"/api/files/{str(old_avatar.file_id)}",
+                    method="DELETE",
+                    max_retries=3,
                 )
 
                 if del_status in (
@@ -193,14 +220,11 @@ class EntityAttachmentService:
         if str(user.id) != str(file.uploader_id):
             raise PermissionDenied("You can only delete your own files.")
 
-        internal_headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-        }
-
-        del_data, del_status = await ServiceClient.delete(
-            settings.DEVBOARD_FILES_URL,
-            f"/api/files/{file_id}",
-            headers=internal_headers,
+        del_data, del_status = await call_service_with_retry(
+            base_url=settings.DEVBOARD_FILES_URL,
+            endpoint=f"/api/files/{file_id}",
+            method="DELETE",
+            max_retries=3,
         )
 
         if del_status in (
@@ -305,42 +329,35 @@ class EntityAttachmentService:
         return response_data, status_code
 
     @staticmethod
-    async def bulk_delete_files(file_ids: List[str]) -> None:
-        """Splits file IDs into chunks of 100 and sends bulk-delete requests."""
+    async def bulk_delete_files(file_ids: List[uuid.UUID | str]) -> bool:
+        """
+        Deletes files in remote storage first using retries.
+        Only drops local EntityAttachment records if remote deletion succeeded.
+        """
         if not file_ids:
-            return
+            return True
 
         chunk_size = 100
-        internal_headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-        }
+        all_succeeded = True
 
         for i in range(0, len(file_ids), chunk_size):
-            chunk = file_ids[i : i + chunk_size]
+            chunk = [str(fid) for fid in file_ids[i : i + chunk_size]]
 
-            try:
-                cleanup_data, cleanup_status = await ServiceClient.post(
-                    settings.DEVBOARD_FILES_URL,
-                    "/api/internal/files/bulk-delete",
-                    data={"file_ids": chunk},
-                    headers=internal_headers,
+            cleanup_data, cleanup_status = await call_service_with_retry(
+                base_url=settings.DEVBOARD_FILES_URL,
+                endpoint="/api/internal/files/bulk-delete",
+                method="POST",
+                data={"file_ids": chunk},
+                max_retries=3,
+            )
+
+            if cleanup_status in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
+                await EntityAttachmentRepository.delete_attachments_for_file_ids(chunk)
+            else:
+                all_succeeded = False
+                logger.error(
+                    f"Remote file deletion failed for chunk [{i}:{i + chunk_size}]. "
+                    f"Local EntityAttachment rows retained for reconciliation. Status: {cleanup_status}"
                 )
 
-                if cleanup_status not in (
-                    status.HTTP_200_OK,
-                    status.HTTP_204_NO_CONTENT,
-                ):
-                    logger.warning(
-                        "Files cleanup returned non-success status %s for file_ids %s: %s",
-                        cleanup_status,
-                        chunk,
-                        cleanup_data,
-                    )
-
-            except Exception as e:
-                logger.warning(
-                    "Failed to reach Files service for chunk [%s:%s]: %s",
-                    i,
-                    i + chunk_size,
-                    str(e),
-                )
+        return all_succeeded

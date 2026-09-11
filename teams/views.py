@@ -19,6 +19,7 @@ from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
+from shared.services.service_retry import call_service_with_retry
 from teams.serializers import (
     TeamCreateSerializer,
     TeamDetailSerializer,
@@ -115,7 +116,11 @@ class SingleTeamView(AsyncAPIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @extend_schema(
-        responses={200: PasswordResetResponseSerializer},
+        responses={
+            200: dict,
+            404: dict,
+            502: dict,
+        },
     )
     async def delete(self, request, team_id, format=None):
         """Soft delete a team and cascade to child projects."""
@@ -129,23 +134,26 @@ class SingleTeamView(AsyncAPIView):
         active_project_ids = [str(project.id) for project in active_projects]
 
         if active_project_ids:
-            internal_headers = {
-                "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-            }
-            cleanup_data, cleanup_status = await ServiceClient.post(
-                settings.DEVBOARD_INTEGRATIONS_URL,
-                "/api/internal/projects/cleanup",
+            cleanup_data, cleanup_status = await call_service_with_retry(
+                base_url=settings.DEVBOARD_INTEGRATIONS_URL,
+                endpoint="/api/internal/projects/cleanup",
+                method="POST",
                 data={"project_ids": active_project_ids},
-                headers=internal_headers,
+                max_retries=3,
             )
 
             if cleanup_status not in (status.HTTP_200_OK, status.HTTP_204_NO_CONTENT):
-                logger.warning(
-                    "Integrations cleanup returned non-success status %s for team_id %s, project_ids %s: %s",
-                    cleanup_status,
+                logger.error(
+                    "Integrations cleanup failed for team_id %s, project_ids %s after retries. Aborting deletion: %s",
                     team_id,
                     active_project_ids,
                     cleanup_data,
+                )
+                return Response(
+                    {
+                        "message": "Failed to clean up team project integrations (webhooks/channels). Team deletion aborted."
+                    },
+                    status=status.HTTP_502_BAD_GATEWAY,
                 )
 
         deleted, file_ids = await TeamRepository.soft_delete_team(team_id=team_id)
@@ -156,7 +164,8 @@ class SingleTeamView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        await EntityAttachmentService.bulk_delete_files(file_ids)
+        if file_ids:
+            await EntityAttachmentService.bulk_delete_files(file_ids)
 
         return Response(
             {"message": "Team and associated projects deleted successfully"},

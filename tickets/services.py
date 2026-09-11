@@ -196,7 +196,8 @@ class TicketService:
         if not deleted:
             raise ValidationError({"message": "Failed to delete the ticket."})
 
-        await EntityAttachmentService.bulk_delete_files(file_ids)
+        if file_ids:
+            await EntityAttachmentService.bulk_delete_files(file_ids)
 
         await TicketEventDispatcher.dispatch_ticket_deleted(
             ticket=ticket,
