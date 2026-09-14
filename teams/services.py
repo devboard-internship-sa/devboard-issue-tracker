@@ -1,5 +1,3 @@
-import asyncio
-
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from devboard_issue_tracker.config import settings
@@ -8,6 +6,7 @@ from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
 from shared.serializers.email import ResourceType
+from shared.services.logging import logger
 from shared.services.service_retry import call_service_with_retry
 from teams.models import TeamRole
 from users.models import User, UserRole
@@ -59,8 +58,8 @@ class TeamService:
             "resource_type": ResourceType.TEAM,
         }
 
-        asyncio.create_task(
-            call_service_with_retry(
+        try:
+            await call_service_with_retry(
                 base_url=settings.DEVBOARD_EMAIL_URL,
                 endpoint="/api/email/member-assign",
                 method="POST",
@@ -68,7 +67,8 @@ class TeamService:
                 max_retries=3,
                 base_delay=1.0,
             )
-        )
+        except Exception as e:
+            logger.warning(f"Failed to deliver member assign email: {e}")
 
         return membership
 

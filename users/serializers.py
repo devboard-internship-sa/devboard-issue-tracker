@@ -3,21 +3,39 @@ from rest_framework import serializers
 
 from shared.repositories.user_repository import UserRepository
 
-from .models import User
+from .models import User, UserRole
 
 
-def validate_digits_only(value):
-    if value and not value.isdigit():
+def validate_digits_only(value, serializer_field=None):
+    if not value:
+        return value
+
+    if not value.isdigit():
         raise serializers.ValidationError("Phone number must contain only digits.")
+
     if len(value) < 10:
         raise serializers.ValidationError(
             "Phone number must have at least 10 characters."
         )
-    if async_to_sync(UserRepository.exists_by_phone_number)(value):
+
+    exclude_user_id = None
+    if serializer_field is not None and hasattr(serializer_field, "parent"):
+        instance = getattr(serializer_field.parent, "instance", None)
+        if instance is not None:
+            exclude_user_id = instance.pk
+
+    if async_to_sync(UserRepository.exists_by_phone_number)(
+        phone_number=value,
+        exclude_user_id=exclude_user_id,
+    ):
         raise serializers.ValidationError(
             "A user with this phone number already exists."
         )
+
     return value
+
+
+validate_digits_only.requires_context = True
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -41,7 +59,9 @@ class AdminCreateUserSerializer(serializers.ModelSerializer):
     phone_number = serializers.CharField(
         validators=[validate_digits_only], required=True
     )
-    global_role = serializers.CharField(required=False, default="standard")
+    global_role = serializers.ChoiceField(
+        choices=UserRole, default=UserRole.STANDARD, required=False
+    )
 
     class Meta:
         model = User

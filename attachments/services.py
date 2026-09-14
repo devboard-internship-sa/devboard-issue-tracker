@@ -66,28 +66,31 @@ class EntityAttachmentService:
         user: User, file_id: uuid.UUID
     ) -> Tuple[Dict[str, Any], int]:
         """
+        Validates uploader and entity access before confirming upload,
+        preventing unauthorized confirmation or file tampering.
         Confirms upload with files microservice, validates security scans,
         links attachment locally and handles avatar replacement.
         """
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
-        response_data, status_code = await ServiceClient.post(
+
+        meta_data, meta_status = await ServiceClient.get(
             settings.DEVBOARD_FILES_URL,
-            f"/api/files/{str(file_id)}/confirm",
-            data={},
+            f"/api/files/{file_id}",
             headers=internal_headers,
         )
+        if meta_status != status.HTTP_200_OK:
+            return meta_data, meta_status
 
-        if status_code != status.HTTP_200_OK:
-            return response_data, status_code
-
-        entity_type = response_data.get("entity_type")
-        entity_id = response_data.get("entity_id")
-        uploader_id = response_data.get("uploader_id")
+        entity_type = meta_data.get("entity_type")
+        entity_id = meta_data.get("entity_id")
+        uploader_id = meta_data.get("uploader_id")
 
         if str(user.id) != str(uploader_id):
-            await EntityAttachmentService._cleanup_unauthorized_file(file_id)
+            logger.warning(
+                f"User {user.id} attempted to confirm file {file_id} owned by {uploader_id}"
+            )
             raise PermissionDenied("You can only confirm your own uploads.")
 
         try:
@@ -100,6 +103,17 @@ class EntityAttachmentService:
         except (PermissionDenied, NotFound) as err:
             await EntityAttachmentService._cleanup_unauthorized_file(file_id)
             raise err
+
+        response_data, status_code = await ServiceClient.post(
+            settings.DEVBOARD_FILES_URL,
+            f"/api/files/{str(file_id)}/confirm",
+            data={},
+            headers=internal_headers,
+        )
+
+        if status_code != status.HTTP_200_OK:
+            return response_data, status_code
+
 
         # Avatar replacement handling (clean up old avatar if exists)
         if entity_type == EntityType.USER:
@@ -216,9 +230,6 @@ class EntityAttachmentService:
             entity_id=file.entity_id,
             action=AttachmentAction.DELETE,
         )
-
-        if str(user.id) != str(file.uploader_id):
-            raise PermissionDenied("You can only delete your own files.")
 
         del_data, del_status = await call_service_with_retry(
             base_url=settings.DEVBOARD_FILES_URL,
