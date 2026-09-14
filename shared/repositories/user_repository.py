@@ -2,6 +2,7 @@ import uuid
 from typing import List, Optional
 
 from django.db.models import OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from attachments.models import EntityAttachment, EntityType
@@ -80,8 +81,9 @@ class UserRepository:
             return []
 
         queryset = (
-            User.objects.filter(
-                username__in=usernames,
+            User.objects.annotate(username_lower=Lower("username"))
+            .filter(
+                username_lower__in=usernames,
                 deleted_at__isnull=True,
                 is_validated=True,
                 project_memberships__project_id=project_id,
@@ -121,13 +123,23 @@ class UserRepository:
         return user
 
     @staticmethod
-    async def exists_by_phone_number(phone_number: str) -> bool:
-        """Check if an active user already exists with this phone number."""
+    async def exists_by_phone_number(
+        phone_number: str,
+        exclude_user_id: Optional[str | uuid.UUID] = None,
+    ) -> bool:
+        """Check if an active user already exists with this phone number, excluding an optional user ID."""
         if not phone_number:
             return False
-        return await User.objects.filter(
-            phone_number=phone_number, deleted_at__isnull=True
-        ).aexists()
+
+        queryset = User.objects.filter(
+            phone_number=phone_number,
+            deleted_at__isnull=True,
+        )
+
+        if exclude_user_id is not None:
+            queryset = queryset.exclude(pk=exclude_user_id)
+
+        return await queryset.aexists()
 
     @staticmethod
     async def validate_user(user_id: uuid.UUID | str) -> bool:

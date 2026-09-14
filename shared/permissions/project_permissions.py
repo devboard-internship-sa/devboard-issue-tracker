@@ -1,6 +1,7 @@
 import uuid
 
 from asgiref.sync import async_to_sync
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import BasePermission
 
 from shared.permissions.permissions_map import (
@@ -27,22 +28,30 @@ class HasProjectPermission(BasePermission):
 
         if "ticket_id" in kwargs:
             ticket = await TicketRepository.get_by_id(kwargs["ticket_id"], simple=True)
-            return ticket.project_id if ticket else None
+            if not ticket:
+                raise NotFound("Ticket not found.")
+            return ticket.project_id
 
         if "sprint_id" in kwargs:
             sprint = await SprintRepository.get_by_id(kwargs["sprint_id"])
-            return sprint.project_id if sprint else None
+            if not sprint:
+                raise NotFound("Sprint not found.")
+            return sprint.project_id
 
         if "label_id" in kwargs:
             label = await LabelRepository.get_by_id(kwargs["label_id"])
-            return label.project_id if label else None
+            if not label:
+                raise NotFound("Label not found.")
+            return label.project_id
 
         if "comment_id" in kwargs:
             comment = await CommentRepository.get_by_id(kwargs["comment_id"])
             if not comment:
-                return None
+                raise NotFound("Comment not found.")
             ticket = await TicketRepository.get_by_id(comment.ticket_id, simple=True)
-            return ticket.project_id if ticket else None
+            if not ticket:
+                raise NotFound("Ticket not found.")
+            return ticket.project_id
 
         return None
 
@@ -52,7 +61,7 @@ class HasProjectPermission(BasePermission):
 
         if getattr(request.user, "global_role", None) == UserRole.SUPER_ADMIN:
             return True
-        
+
         project_id = async_to_sync(self._resolve_project_id)(view)
         if not project_id:
             return False

@@ -188,4 +188,4 @@ class Ticket(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.project.key}{self.number}: {self.title}"
+        return f"{self.project.key}-{self.number}: {self.title}"

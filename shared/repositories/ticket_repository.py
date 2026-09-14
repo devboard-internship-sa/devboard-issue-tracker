@@ -224,36 +224,46 @@ class TicketRepository:
         update_data: Dict[str, Any],
     ) -> List[Ticket]:
         """Atomically updates multiple tickets and cascades
-        sprint moves to child subtasks."""
+        sprint moves to all direct and nested child subtasks."""
 
         @sync_to_async
         def _atomic_bulk_update() -> None:
             with transaction.atomic():
                 payload = update_data.copy()
+                now = timezone.now()
 
                 if "status" in payload:
                     if payload["status"] == TicketStatus.DONE:
-                        payload["closed_at"] = timezone.now()
+                        payload["closed_at"] = now
                     else:
                         payload["closed_at"] = None
 
-                payload["updated_at"] = timezone.now()
+                payload["updated_at"] = now
 
+                # Update the primary selected tickets
                 Ticket.objects.filter(
                     pk__in=ticket_ids,
                     project_id=project_id,
                     deleted_at__isnull=True,
                 ).update(**payload)
 
+                # If sprint_id changed, cascade down the entire descendant tree
                 if "sprint_id" in payload:
-                    Ticket.objects.filter(
-                        parent_id__in=ticket_ids,
-                        project_id=project_id,
-                        deleted_at__isnull=True,
-                    ).update(
-                        sprint_id=payload["sprint_id"],
-                        updated_at=timezone.now(),
-                    )
+                    all_child_ids = set()
+
+                    for tid in ticket_ids:
+                        hierarchy_ids = TicketRepository._get_cascade_ticket_ids(tid)
+                        all_child_ids.update(hierarchy_ids)
+
+                    if all_child_ids:
+                        Ticket.objects.filter(
+                            pk__in=all_child_ids,
+                            project_id=project_id,
+                            deleted_at__isnull=True,
+                        ).update(
+                            sprint_id=payload["sprint_id"],
+                            updated_at=now,
+                        )
 
         await _atomic_bulk_update()
 
@@ -341,11 +351,13 @@ class TicketRepository:
                         deleted_at=now, updated_at=now
                     )
 
-                ticket_file_ids = EntityAttachmentRepository.get_file_ids_for_entity_map(
-                    {
-                        EntityType.TICKET: ticket_ids,
-                        EntityType.COMMENT: comment_ids,
-                    }
+                ticket_file_ids = (
+                    EntityAttachmentRepository.get_file_ids_for_entity_map(
+                        {
+                            EntityType.TICKET: ticket_ids,
+                            EntityType.COMMENT: comment_ids,
+                        }
+                    )
                 )
                 return True, ticket_file_ids
 

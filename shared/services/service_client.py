@@ -13,6 +13,18 @@ class ServiceUnavailable(APIException):
 
 class ServiceClient:
     @staticmethod
+    def _parse_response(response: httpx.Response) -> Any:
+        """Safely parses JSON response or falls back to text/empty detail."""
+        try:
+            return response.json()
+        except Exception:
+            return (
+                {"detail": response.text}
+                if response.text
+                else {"detail": "No response body"}
+            )
+
+    @staticmethod
     async def post(
         api_url: str,
         endpoint: str,
@@ -28,15 +40,7 @@ class ServiceClient:
                 response = await client.post(
                     url, json=data, params=params, headers=headers
                 )
-                try:
-                    parsed_data = response.json()
-                except Exception:
-                    parsed_data = (
-                        {"detail": response.text}
-                        if response.text
-                        else {"detail": "No response body"}
-                    )
-                return parsed_data, response.status_code
+                return ServiceClient._parse_response(response), response.status_code
             except httpx.RequestError as exc:
                 raise ServiceUnavailable(
                     detail=f"Failed to reach upstream service: {str(exc)}"
@@ -86,9 +90,7 @@ class ServiceClient:
                 response = await client.put(
                     url, json=data, params=params, headers=headers
                 )
-                return (
-                    response.json() if response.content else {}
-                ), response.status_code
+                return ServiceClient._parse_response(response), response.status_code
             except httpx.RequestError as exc:
                 raise ServiceUnavailable(
                     detail=f"Failed to reach upstream service: {str(exc)}"
@@ -131,9 +133,7 @@ class ServiceClient:
         async with httpx.AsyncClient(timeout=10.0) as client:
             try:
                 response = await client.delete(url, params=params, headers=headers)
-                return (
-                    response.json() if response.content else {}
-                ), response.status_code
+                return ServiceClient._parse_response(response), response.status_code
             except httpx.RequestError as exc:
                 raise ServiceUnavailable(
                     detail=f"Failed to reach upstream service: {str(exc)}"
