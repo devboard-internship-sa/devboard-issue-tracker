@@ -37,6 +37,7 @@ class TicketRepository:
             .select_related(
                 "project",
                 "sprint",
+                "parent",
             )
             .prefetch_related(
                 active_labels_prefetch,

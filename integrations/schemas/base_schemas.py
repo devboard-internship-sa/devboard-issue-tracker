@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -14,3 +15,4 @@ class IntegrationEventEnvelope(BaseModel):
     user_id: Optional[uuid.UUID] = None
     recipient_ids: List[uuid.UUID] = Field(default_factory=list)
     source: str = "core"
+    occurred_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
