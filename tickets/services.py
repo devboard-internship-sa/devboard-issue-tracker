@@ -192,7 +192,7 @@ class TicketService:
         if not ticket:
             raise NotFound({"message": "Ticket not found."})
 
-        deleted, file_ids = await TicketRepository.soft_delete(ticket_id=ticket_id)
+        deleted, file_ids = await TicketRepository.soft_delete(ticket=ticket)
         if not deleted:
             raise ValidationError({"message": "Failed to delete the ticket."})
 
