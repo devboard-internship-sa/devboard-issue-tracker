@@ -321,7 +321,7 @@ class TicketRepository:
         return [uuid.UUID(str(root_ticket_id))] + direct_children + sub_children
 
     @staticmethod
-    async def soft_delete(ticket_id: str | uuid.UUID) -> Tuple[bool, List[str]]:
+    async def soft_delete(ticket: Ticket) -> Tuple[bool, List[str]]:
         """
         Atomically soft-deletes a ticket and cascades the soft-deletion
         to all of its direct and indirect child tickets.
@@ -330,7 +330,7 @@ class TicketRepository:
         @sync_to_async
         def _atomic_soft_delete() -> bool:
             with transaction.atomic():
-                ticket_ids = TicketRepository._get_cascade_ticket_ids(ticket_id)
+                ticket_ids = TicketRepository._get_cascade_ticket_ids(ticket.id)
                 now = timezone.now()
 
                 updated_tickets = Ticket.objects.filter(
@@ -339,6 +339,9 @@ class TicketRepository:
 
                 if updated_tickets == 0:
                     return False, []
+
+                ticket.deleted_at = now
+                ticket.updated_at = now
 
                 # Find associated comments and soft delete them
                 comment_ids = list(

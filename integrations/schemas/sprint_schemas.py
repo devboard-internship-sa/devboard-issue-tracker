@@ -11,6 +11,7 @@ class SprintPayload(BaseModel):
     project_name: str
     sprint_id: str
     sprint_name: str
+    status: str
     actor_id: str
     actor_name: str
     start_date: Optional[datetime | str] = None

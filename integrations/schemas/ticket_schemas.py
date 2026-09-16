@@ -54,6 +54,7 @@ class TicketUpdatedPayload(BaseTicketPayload):
     """Payload for 'ticket.updated' event (metadata edits, parent/epic changes)."""
 
     changes: Dict[str, FieldChangePayload] = Field(default_factory=dict)
+    story_points: Optional[int] = None
     parent_id: Optional[str] = None
     parent_key: Optional[str] = None
     updated_at: datetime

@@ -6,8 +6,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from integrations.dispatchers import SprintEventDispatcher
-from integrations.schemas import EventType
+from integrations.dispatchers import SprintEventDispatcher, TicketEventDispatcher
+from integrations.schemas import EventType, FieldChangePayload, TicketItemChangePayload
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import CanManageSprint, CanViewProject
 from shared.repositories.project_repository import ProjectRepository
@@ -207,6 +207,8 @@ class SprintStartView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        await sprint.arefresh_from_db(fields=["status"])
+
         await SprintEventDispatcher.dispatch_sprint_event(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_STARTED
         )
@@ -239,7 +241,7 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        success, rollover_count = await SprintRepository.complete_sprint(
+        success, rolled_over_tickets = await SprintRepository.complete_sprint(
             sprint_id=sprint.id
         )
 
@@ -249,14 +251,47 @@ class SprintCompleteView(AsyncAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        await sprint.arefresh_from_db(fields=["status"])
+
+        # Dispatch SPRINT_COMPLETED event
         await SprintEventDispatcher.dispatch_sprint_event(
             sprint=sprint, actor=request.user, event_type=EventType.SPRINT_COMPLETED
         )
+
+        # Dispatch TICKET_BULK_UPDATED event for rolled-over tickets (if any)
+        if rolled_over_tickets:
+            items = []
+            project_key = sprint.project.key
+
+            for ticket in rolled_over_tickets:
+                ticket_changes = {
+                    "sprint_id": FieldChangePayload(old=str(sprint_id), new=None)
+                }
+
+                items.append(
+                    TicketItemChangePayload(
+                        ticket_id=str(ticket.id),
+                        ticket_key=f"{project_key}-{ticket.number}",
+                        story_points=ticket.story_points,
+                        created_at=ticket.created_at,
+                        updated_at=ticket.updated_at,
+                        closed_at=ticket.closed_at,
+                        changes=ticket_changes,
+                    )
+                )
+
+            await TicketEventDispatcher.dispatch_ticket_bulk_updated(
+                project_id=sprint.project_id,
+                actor=request.user,
+                applied_updates={"sprint_id": None},
+                items=items,
+            )
+
         return Response(
             {
                 "message": "Sprint completed successfully.",
                 "sprint_id": sprint.id,
-                "rolled_over_tickets_count": rollover_count,
+                "rolled_over_tickets_count": len(rolled_over_tickets),
             },
             status=status.HTTP_200_OK,
         )

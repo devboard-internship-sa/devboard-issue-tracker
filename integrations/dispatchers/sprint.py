@@ -36,6 +36,7 @@ class SprintEventDispatcher:
             project_name=formatted_project,
             sprint_id=str(sprint.id),
             sprint_name=sprint.name,
+            status=sprint.status,
             actor_id=str(actor.id),
             actor_name=actor_name,
             start_date=sprint.start_date,

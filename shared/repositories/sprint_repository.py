@@ -1,5 +1,5 @@
 import uuid
-from typing import List
+from typing import List, Tuple
 
 from asgiref.sync import sync_to_async
 from django.db import transaction
@@ -85,31 +85,31 @@ class SprintRepository:
         return await _atomic_delete()
 
     @staticmethod
-    async def complete_sprint(sprint_id: str | uuid.UUID) -> tuple[bool, int]:
+    async def complete_sprint(sprint_id: str | uuid.UUID) -> Tuple[bool, List[Ticket]]:
         """Atomically marks the sprint as COMPLETED and rolls over all
         unfinished tickets back to the backlog.
         """
 
         @sync_to_async
-        def _atomic_complete() -> tuple[bool, int]:
+        def _atomic_complete() -> Tuple[bool, List[Ticket]]:
             with transaction.atomic():
+                sprint = Sprint.objects.select_for_update().filter(pk=sprint_id).first()
+                if not sprint or sprint.status != SprintStatus.ACTIVE:
+                    return False, []
+
                 now = timezone.now()
+                sprint.status = SprintStatus.COMPLETED
+                sprint.save(update_fields=["status"])
 
-                updated_sprints = Sprint.objects.filter(
-                    pk=sprint_id,
-                    status=SprintStatus.ACTIVE,
-                    deleted_at__isnull=True,
-                ).update(status=SprintStatus.COMPLETED)
+                unfinished_tickets_qs = Ticket.objects.filter(
+                    sprint_id=sprint_id, deleted_at__isnull=True
+                ).exclude(status=TicketStatus.DONE)
 
-                if updated_sprints == 0:
-                    return False, 0
+                rolled_over_tickets = list(unfinished_tickets_qs)
 
-                rollover_count = (
-                    Ticket.objects.filter(sprint_id=sprint_id, deleted_at__isnull=True)
-                    .exclude(status=TicketStatus.DONE)
-                    .update(sprint_id=None, updated_at=now)
-                )
+            if rolled_over_tickets:
+                unfinished_tickets_qs.update(sprint_id=None, updated_at=now)
 
-                return True, rollover_count
+            return True, rolled_over_tickets
 
         return await _atomic_complete()

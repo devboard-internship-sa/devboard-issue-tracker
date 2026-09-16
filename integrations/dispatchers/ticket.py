@@ -103,6 +103,7 @@ class TicketEventDispatcher:
             ticket_id=str(ticket.id),
             ticket_key=ticket_key,
             ticket_title=ticket.title,
+            story_points=ticket.story_points,
             actor_id=str(actor.id),
             actor_name=actor_name,
             changes=changes,
