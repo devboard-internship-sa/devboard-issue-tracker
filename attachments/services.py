@@ -75,7 +75,7 @@ class EntityAttachmentService:
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
 
-        meta_data, meta_status = await ServiceClient.get(
+        meta_data, meta_status, _ = await ServiceClient.get(
             settings.DEVBOARD_FILES_URL,
             f"/api/files/{file_id}",
             headers=internal_headers,
@@ -113,7 +113,6 @@ class EntityAttachmentService:
 
         if status_code != status.HTTP_200_OK:
             return response_data, status_code
-
 
         # Avatar replacement handling (clean up old avatar if exists)
         if entity_type == EntityType.USER:

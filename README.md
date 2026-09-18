@@ -75,3 +75,13 @@ uvicorn devboard_issue_tracker.asgi:application --reload --port 8000
 The service will be live at `http://127.0.0.1:8000`.
 
 Interactive API docs (Swagger UI) will be available at `http://127.0.0.1:8000/api/docs`.
+
+---
+
+### Seed data
+
+Populate the local environment using the automated API-driven seed script:
+
+```bash
+python -m shared.seed.seed_data
+```
