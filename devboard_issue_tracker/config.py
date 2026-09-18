@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     SECRET_KEY_DJANGO: SecretStr = Field(..., min_length=32)
     DEBUG: bool = True
 
+    DEVBOARD_ISSUE_TRACKER_URL: str = Field(..., min_length=1)
     DATABASE_URL: str = Field(..., min_length=1)
     DEVBOARD_AUTH_URL: str = Field(..., min_length=1)
     DEVBOARD_EMAIL_URL: str = Field(..., min_length=1)
