@@ -7,9 +7,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from analytics.serializers import (
+    ActivityPaginationQuerySerializer,
     BurndownReportQuerySerializer,
     BurndownReportResponseSerializer,
     DailyProjectSummaryItemSerializer,
+    PaginatedActivityFeedResponseSerializer,
+    PaginatedTicketActivityResponseSerializer,
     SprintVelocityItemSerializer,
     SprintVelocityRequestSerializer,
     UserActivityQuerySerializer,
@@ -105,6 +108,54 @@ class ProjectBurndownReportProxyView(AsyncAPIView):
 
         response_data, status_code = await AnalyticsService.get_sprint_burndown_report(
             project_id=project_id,
+            query_params=serializer.validated_data,
+        )
+
+        return Response(data=response_data, status=status_code)
+
+
+class ProjectActivityFeedProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanViewProject]
+
+    @extend_schema(
+        parameters=[ActivityPaginationQuerySerializer],
+        responses={200: PaginatedActivityFeedResponseSerializer},
+    )
+    async def get(self, request, project_id: uuid.UUID):
+        """
+        Retrieves a paginated human-readable activity feed for a specific project
+        sorted most recent first.
+        """
+        serializer = ActivityPaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await AnalyticsService.get_project_activity_feed(
+            project_id=project_id,
+            query_params=serializer.validated_data,
+        )
+
+        return Response(data=response_data, status=status_code)
+
+
+class TicketActivityFeedProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanViewProject]
+
+    @extend_schema(
+        parameters=[ActivityPaginationQuerySerializer],
+        responses={200: PaginatedTicketActivityResponseSerializer},
+    )
+    async def get(self, request, ticket_id: uuid.UUID):
+        """
+        Returns ticket events from Mongo and external git activities from Postgres sorted
+        newest first.
+        """
+        serializer = ActivityPaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await AnalyticsService.get_ticket_activity_feed(
+            ticket_id=ticket_id,
             query_params=serializer.validated_data,
         )
 

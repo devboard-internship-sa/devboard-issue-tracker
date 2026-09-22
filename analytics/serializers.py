@@ -3,6 +3,22 @@ from rest_framework import serializers
 # --- PROJECT ACTIVITY FEED ---
 
 
+class ActivityPaginationQuerySerializer(serializers.Serializer):
+    limit = serializers.IntegerField(
+        required=False,
+        default=20,
+        min_value=20,
+        max_value=100,
+        help_text="Number of items to return (20-100)",
+    )
+    skip = serializers.IntegerField(
+        required=False,
+        default=0,
+        min_value=0,
+        help_text="Offset to skip items for pagination",
+    )
+
+
 class ActivityFeedItemSerializer(serializers.Serializer):
     id = serializers.CharField()
     event_type = serializers.CharField()
