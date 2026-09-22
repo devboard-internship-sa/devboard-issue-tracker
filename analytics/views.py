@@ -7,8 +7,13 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from analytics.serializers import (
+    BurndownReportQuerySerializer,
+    BurndownReportResponseSerializer,
+    DailyProjectSummaryItemSerializer,
     SprintVelocityItemSerializer,
     SprintVelocityRequestSerializer,
+    UserActivityQuerySerializer,
+    UserActivityReportResponseSerializer,
 )
 from analytics.services import AnalyticsService
 from shared.async_views import AsyncAPIView
@@ -32,7 +37,73 @@ class SprintVelocityReportProxyView(AsyncAPIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         response_data, status_code = await AnalyticsService.get_velocity_report(
-            user=request.user,
+            project_id=project_id,
+            query_params=serializer.validated_data,
+        )
+
+        return Response(data=response_data, status=status_code)
+
+
+class ProjectSummaryProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanViewProject]
+
+    @extend_schema(
+        responses={200: DailyProjectSummaryItemSerializer(many=True)},
+    )
+    async def get(self, request, project_id: uuid.UUID):
+        """
+        Returns the current ticket count by status and recent points completed for
+        the project for the last 7 days.
+        """
+        response_data, status_code = await AnalyticsService.get_project_summary(
+            project_id=project_id,
+        )
+
+        return Response(data=response_data, status=status_code)
+
+
+class ProjectActivityReportProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanViewProject]
+
+    @extend_schema(
+        parameters=[UserActivityQuerySerializer],
+        responses={200: UserActivityReportResponseSerializer},
+    )
+    async def get(self, request, project_id: uuid.UUID):
+        """
+        Fetches user activity totals over a date range with optional daily trend charts.
+        If user_id is omited it returns the users activity for the project. If date range
+        is omited, it fetches the last 30 days.
+        """
+        serializer = UserActivityQuerySerializer(data=request.query_params)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await AnalyticsService.get_project_activity_report(
+            project_id=project_id,
+            query_params=serializer.validated_data,
+        )
+
+        return Response(data=response_data, status=status_code)
+
+
+class ProjectBurndownReportProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanViewProject]
+
+    @extend_schema(
+        parameters=[BurndownReportQuerySerializer],
+        responses={200: BurndownReportResponseSerializer},
+    )
+    async def get(self, request, project_id: uuid.UUID):
+        """
+        Computes daily burndown time-series including actual remaining points and linear
+        ideal burndown slope for a specific sprint.
+        """
+        serializer = BurndownReportQuerySerializer(data=request.query_params)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await AnalyticsService.get_sprint_burndown_report(
             project_id=project_id,
             query_params=serializer.validated_data,
         )

@@ -80,6 +80,23 @@ class DailyProjectSummaryItemSerializer(serializers.Serializer):
 # --- USER ACTIVITY REPORT ---
 
 
+class UserActivityQuerySerializer(serializers.Serializer):
+    user_id = serializers.UUIDField(required=False, default=None)
+    since = serializers.DateField(required=False, default=None)
+    until = serializers.DateField(required=False, default=None)
+
+    def validate(self, attrs):
+        since = attrs.get("since")
+        until = attrs.get("until")
+
+        if since and until and since > until:
+            raise serializers.ValidationError(
+                {"since": "'since' date cannot be after 'until' date."}
+            )
+
+        return attrs
+
+
 class DailyUserActivityItemSerializer(serializers.Serializer):
     date = serializers.DateField()
     tickets_created = serializers.IntegerField()
@@ -105,6 +122,10 @@ class UserActivityReportResponseSerializer(serializers.Serializer):
 
 
 # --- BURNDOWN REPORT ---
+
+
+class BurndownReportQuerySerializer(serializers.Serializer):
+    sprint_id = serializers.UUIDField(required=True)
 
 
 class BurndownPointSerializer(serializers.Serializer):
