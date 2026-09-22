@@ -8,7 +8,7 @@ from integrations.schemas import (
     IntegrationEventEnvelope,
 )
 from shared.services.logging import logger
-from shared.services.service_client import ServiceClient
+from shared.services.service_retry import call_service_with_retry
 
 
 class IntegrationClient:
@@ -22,7 +22,7 @@ class IntegrationClient:
         recipient_ids: Optional[List[uuid.UUID | str]] = None,
         source: str = "core",
     ) -> bool:
-        """Serializes and sends an event to the /api/events endpoint."""
+        """Serializes and sends an event using exponential backoff retry."""
         try:
             event = IntegrationEventEnvelope(
                 event_type=event_type,
@@ -37,38 +37,27 @@ class IntegrationClient:
             logger.warning("Invalid integration event envelope: %s", err)
             return False
 
-        internal_headers = {
-            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
-        }
+        res_data, res_status = await call_service_with_retry(
+            base_url=settings.DEVBOARD_INTEGRATIONS_URL,
+            endpoint="/api/events",
+            method="POST",
+            data=event.model_dump(mode="json"),
+            max_retries=3,
+            base_delay=0.5,
+        )
 
-        try:
-            res_data, res_status = await ServiceClient.post(
-                settings.DEVBOARD_INTEGRATIONS_URL,
-                "/api/events",
-                data=event.model_dump(mode="json"),
-                headers=internal_headers,
-            )
-
-            if res_status not in (
-                status.HTTP_200_OK,
-                status.HTTP_201_CREATED,
-                status.HTTP_202_ACCEPTED,
-                status.HTTP_204_NO_CONTENT,
-            ):
-                logger.warning(
-                    "Integrations service returned non-success status %s for event '%s': %s",
-                    res_status,
-                    event_type,
-                    res_data,
-                )
-                return False
-
-            return True
-
-        except Exception as e:
+        if res_status not in (
+            status.HTTP_200_OK,
+            status.HTTP_201_CREATED,
+            status.HTTP_202_ACCEPTED,
+            status.HTTP_204_NO_CONTENT,
+        ):
             logger.error(
-                "Failed to send event '%s' to integrations service: %s",
+                "Event '%s' permanently failed dispatch with status %s: %s",
                 event_type,
-                str(e),
+                res_status,
+                res_data,
             )
             return False
+
+        return True

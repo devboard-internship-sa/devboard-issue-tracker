@@ -18,6 +18,7 @@ from shared.permissions.team_permissions import (
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.services.logging import logger
+from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_client import ServiceClient
 from shared.services.service_retry import call_service_with_retry
 from teams.serializers import (
@@ -155,6 +156,13 @@ class SingleTeamView(AsyncAPIView):
                     },
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
+
+        deleted, file_ids = await execute_soft_delete_with_retry(
+            TeamRepository.soft_delete_team,
+            team_id=team_id,
+            entity_type="team",
+            entity_id=team_id,
+        )
 
         deleted, file_ids = await TeamRepository.soft_delete_team(team_id=team_id)
 

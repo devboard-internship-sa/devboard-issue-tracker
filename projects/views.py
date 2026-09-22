@@ -32,6 +32,7 @@ from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.services.logging import logger
+from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_retry import call_service_with_retry
 
 
@@ -192,8 +193,11 @@ class SingleProjectView(AsyncAPIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-        deleted, file_ids = await ProjectRepository.soft_delete_project(
-            project_id=project_id
+        deleted, file_ids = await execute_soft_delete_with_retry(
+            ProjectRepository.soft_delete_project,
+            project_id=project_id,
+            entity_type="project",
+            entity_id=project_id,
         )
 
         if not deleted:
