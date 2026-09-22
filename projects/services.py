@@ -17,7 +17,7 @@ class ProjectService:
     async def add_member_to_project(
         inviter: User,
         project_id: str,
-        user_id: str,
+        email: str,
         role: str = ProjectRole.CONTRIBUTOR,
     ):
         """Validates user existence & membership rules before adding them to a project."""
@@ -28,22 +28,22 @@ class ProjectService:
         if not project:
             raise NotFound("Project not found")
 
-        user = await UserRepository.get_by_id(user_id)
+        user = await UserRepository.get_by_email(email)
         if not user:
             raise NotFound("User does not exist or is inactive.")
 
         team_membership = await TeamRepository.get_team_membership(
-            team_id=str(project.team_id), user_id=user_id
+            team_id=str(project.team_id), user_id=str(user.id)
         )
         if not team_membership:
             raise ValidationError(
                 {
-                    "user_id": "User must be a member of the parent team to join this project."
+                    "email": "User must be a member of the parent team to join this project."
                 }
             )
 
         existing_membership = await ProjectRepository.get_project_membership(
-            project_id=project_id, user_id=user_id
+            project_id=project_id, user_id=str(user.id)
         )
         if existing_membership:
             raise ValidationError(

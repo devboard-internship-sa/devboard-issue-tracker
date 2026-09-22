@@ -32,7 +32,7 @@ class TeamWithMembersSerializer(serializers.ModelSerializer):
 
 
 class TeamMemberAddSerializer(serializers.Serializer):
-    user_id = serializers.UUIDField()
+    email = serializers.EmailField()
     role = serializers.ChoiceField(
         choices=[TeamRole.MEMBER, TeamRole.ADMIN], default=TeamRole.MEMBER
     )

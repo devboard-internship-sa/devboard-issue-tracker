@@ -12,9 +12,9 @@ from authentication.serializers import (
     MessageResponseSerializer,
     PasswordResetConfirmRequestSerializer,
     PasswordResetRequestSerializer,
-    PasswordResetResponseSerializer,
     RefreshRequestSerializer,
     RefreshTokenResponseSerializer,
+    SimpleMessageResponseSerializer,
     TokenResponseSerializer,
 )
 from devboard_issue_tracker.config import settings
@@ -114,7 +114,10 @@ class RefreshTokenProxyView(AsyncAPIView):
         auth=[],
     )
     async def post(self, request):
-        """Validate an active refresh token and issue a new access token."""
+        """
+        Validate an active refresh token, revoke it, and issue new access
+        & refresh tokens.
+        """
         serializer = RefreshRequestSerializer(data=request.data)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -191,7 +194,7 @@ class ValidateEmailProxyView(AsyncAPIView):
 
     @extend_schema(
         request=EmailValidationRequestSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={200: SimpleMessageResponseSerializer},
         auth=[],
     )
     async def post(self, request):
@@ -222,7 +225,7 @@ class ResendEmailValidationProxyView(AsyncAPIView):
 
     @extend_schema(
         request=PasswordResetRequestSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={200: SimpleMessageResponseSerializer},
         auth=[],
     )
     async def post(self, request):
@@ -280,7 +283,7 @@ class ResetPasswordProxyView(AsyncAPIView):
 
     @extend_schema(
         request=PasswordResetRequestSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={200: SimpleMessageResponseSerializer},
         auth=[],
     )
     async def post(self, request):
@@ -307,7 +310,7 @@ class ResetPasswordConfirmProxyView(AsyncAPIView):
 
     @extend_schema(
         request=PasswordResetConfirmRequestSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={200: SimpleMessageResponseSerializer},
         auth=[],
     )
     async def post(self, request):

@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attachments.services import EntityAttachmentService
-from authentication.serializers import PasswordResetResponseSerializer
+from authentication.serializers import SimpleMessageResponseSerializer
 from devboard_issue_tracker.config import settings
 from projects.serializers import (
     ProjectCreateSerializer,
@@ -32,6 +32,7 @@ from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.services.logging import logger
+from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_retry import call_service_with_retry
 
 
@@ -162,7 +163,7 @@ class SingleProjectView(AsyncAPIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     @extend_schema(
-        responses={200: dict},
+        responses={204: None, 400: dict, 404: dict, 502: dict},
     )
     async def delete(self, request, project_id, format=None):
         """Delete a project and cleanup attachments & integrations."""
@@ -192,8 +193,11 @@ class SingleProjectView(AsyncAPIView):
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
-        deleted, file_ids = await ProjectRepository.soft_delete_project(
-            project_id=project_id
+        deleted, file_ids = await execute_soft_delete_with_retry(
+            ProjectRepository.soft_delete_project,
+            project_id=project_id,
+            entity_type="project",
+            entity_id=project_id,
         )
 
         if not deleted:
@@ -205,10 +209,7 @@ class SingleProjectView(AsyncAPIView):
         if file_ids:
             await EntityAttachmentService.bulk_delete_files(file_ids)
 
-        return Response(
-            {"message": "Project deleted successfully"},
-            status=status.HTTP_200_OK,
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MembersView(AsyncAPIView):
@@ -238,7 +239,7 @@ class MembersView(AsyncAPIView):
 
     @extend_schema(
         request=ProjectMemberAddSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={201: SimpleMessageResponseSerializer},
     )
     async def post(self, request, project_id, format=None):
         """Assign team member to project (project_admin/contributor/viewer)"""
@@ -249,13 +250,13 @@ class MembersView(AsyncAPIView):
         await ProjectService.add_member_to_project(
             inviter=request.user,
             project_id=project_id,
-            user_id=serializer.validated_data["user_id"],
+            email=serializer.validated_data["email"],
             role=serializer.validated_data["role"],
         )
 
         return Response(
             {"message": "Project member added successfully"},
-            status=status.HTTP_200_OK,
+            status=status.HTTP_201_CREATED,
         )
 
 
@@ -269,7 +270,7 @@ class ProjectMemberView(AsyncAPIView):
         return [permission() for permission in permission_classes]
 
     @extend_schema(
-        responses={200: dict},
+        responses={204: None},
     )
     async def delete(self, request, project_id, user_id, format=None):
         """Delete member from project. Owner cannot be removed from the project."""
@@ -277,10 +278,7 @@ class ProjectMemberView(AsyncAPIView):
             project_id=project_id, user_id=user_id
         )
 
-        return Response(
-            {"message": "Project member deleted successfully"},
-            status=status.HTTP_200_OK,
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
         operation_id="projects_members_update_role",

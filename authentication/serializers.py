@@ -77,6 +77,7 @@ class TokenResponseSerializer(serializers.Serializer):
 
 class RefreshTokenResponseSerializer(serializers.Serializer):
     access_token = serializers.CharField()
+    refresh_token = serializers.CharField()
     token_type = serializers.CharField(default="bearer")
 
 
@@ -85,5 +86,5 @@ class MessageResponseSerializer(serializers.Serializer):
     user_id = serializers.CharField()
 
 
-class PasswordResetResponseSerializer(serializers.Serializer):
+class SimpleMessageResponseSerializer(serializers.Serializer):
     message = serializers.CharField()

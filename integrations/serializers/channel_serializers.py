@@ -1,4 +1,12 @@
+import enum
+
 from rest_framework import serializers
+
+
+class ChannelEventType(str, enum.Enum):
+    SPRINT_STARTED = "sprint.started"
+    SPRINT_COMPLETED = "sprint.completed"
+    TICKET_ASSIGNED = "ticket.assigned"
 
 
 class ChannelConfigCreateSerializer(serializers.Serializer):
@@ -10,7 +18,9 @@ class ChannelConfigCreateSerializer(serializers.Serializer):
     )
     config = serializers.DictField(required=False, default=dict)
     events = serializers.ListField(
-        child=serializers.CharField(), required=False, default=list
+        child=serializers.ChoiceField(choices=ChannelEventType),
+        required=False,
+        default=list,
     )
     is_active = serializers.BooleanField(required=False, default=True)
 
@@ -25,7 +35,9 @@ class ChannelConfigUpdateSerializer(serializers.Serializer):
     )
     config = serializers.DictField(required=False, allow_null=True)
     events = serializers.ListField(
-        child=serializers.CharField(), required=False, allow_null=True
+        child=serializers.ChoiceField(choices=ChannelEventType),
+        required=False,
+        allow_null=True,
     )
     is_active = serializers.BooleanField(required=False, allow_null=True)
 

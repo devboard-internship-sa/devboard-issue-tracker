@@ -5,7 +5,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from attachments.services import EntityAttachmentService
-from authentication.serializers import PasswordResetResponseSerializer
+from authentication.serializers import SimpleMessageResponseSerializer
 from devboard_issue_tracker.config import settings
 from shared.async_views import AsyncAPIView
 from shared.permissions.team_permissions import (
@@ -18,7 +18,7 @@ from shared.permissions.team_permissions import (
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.services.logging import logger
-from shared.services.service_client import ServiceClient
+from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_retry import call_service_with_retry
 from teams.serializers import (
     TeamCreateSerializer,
@@ -117,7 +117,7 @@ class SingleTeamView(AsyncAPIView):
 
     @extend_schema(
         responses={
-            200: dict,
+            204: None,
             404: dict,
             502: dict,
         },
@@ -156,6 +156,13 @@ class SingleTeamView(AsyncAPIView):
                     status=status.HTTP_502_BAD_GATEWAY,
                 )
 
+        deleted, file_ids = await execute_soft_delete_with_retry(
+            TeamRepository.soft_delete_team,
+            team_id=team_id,
+            entity_type="team",
+            entity_id=team_id,
+        )
+
         deleted, file_ids = await TeamRepository.soft_delete_team(team_id=team_id)
 
         if not deleted:
@@ -167,10 +174,7 @@ class SingleTeamView(AsyncAPIView):
         if file_ids:
             await EntityAttachmentService.bulk_delete_files(file_ids)
 
-        return Response(
-            {"message": "Team and associated projects deleted successfully"},
-            status=status.HTTP_200_OK,
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MembersView(AsyncAPIView):
@@ -186,7 +190,7 @@ class MembersView(AsyncAPIView):
 
     @extend_schema(
         request=TeamMemberAddSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={201: SimpleMessageResponseSerializer},
     )
     async def post(self, request, team_id, format=None):
         """Add user to team (Default role: member). Options: admin, member"""
@@ -197,13 +201,13 @@ class MembersView(AsyncAPIView):
         await TeamService.add_member_to_team(
             inviter=request.user,
             team_id=team_id,
-            user_id=serializer.validated_data["user_id"],
+            email=serializer.validated_data["email"],
             role=serializer.validated_data["role"],
         )
 
         return Response(
             {"message": "Team member added successfully"},
-            status=status.HTTP_200_OK,
+            status=status.HTTP_201_CREATED,
         )
 
     @extend_schema(
@@ -232,20 +236,17 @@ class TeamMemberView(AsyncAPIView):
         return [permission() for permission in permission_classes]
 
     @extend_schema(
-        responses={200: PasswordResetResponseSerializer},
+        responses={204: None},
     )
     async def delete(self, request, team_id, user_id, format=None):
         """Delete member from team. Owner cannot be removed from the team."""
         await TeamService.remove_member_from_team(team_id=team_id, user_id=user_id)
 
-        return Response(
-            {"message": "Team member deleted successfully"},
-            status=status.HTTP_200_OK,
-        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @extend_schema(
         request=TeamMemberUpdateRoleSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={200: SimpleMessageResponseSerializer},
     )
     async def put(self, request, team_id, user_id, format=None):
         """Update local team role (admin/member)"""
@@ -275,7 +276,7 @@ class TransferOwnershipView(AsyncAPIView):
     @extend_schema(
         operation_id="teams_transfer_ownership",
         request=TransferTeamOwnershipSerializer,
-        responses={200: PasswordResetResponseSerializer},
+        responses={200: SimpleMessageResponseSerializer},
     )
     async def post(self, request, team_id, format=None):
         """Transfer team owner role (Owner or app super admin)"""

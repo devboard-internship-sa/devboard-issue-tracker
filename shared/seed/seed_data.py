@@ -227,7 +227,7 @@ async def run_seed():
                 await client.post(
                     f"{CORE_BASE_URL}/api/teams/{team_id}/members/",
                     headers=get_auth_header(owner["token"]),
-                    json={"user_id": m["id"], "role": role},
+                    json={"email": m["email"], "role": role},
                 )
 
             teams.append(
@@ -277,9 +277,9 @@ async def run_seed():
                     pm_res = await client.post(
                         f"{CORE_BASE_URL}/api/projects/{project_id}/members/",
                         headers=get_auth_header(owner["token"]),
-                        json={"user_id": member["id"], "role": role},
+                        json={"email": member["email"], "role": role},
                     )
-                    if pm_res.status_code == 200:
+                    if pm_res.status_code == 201:
                         assigned_members.append(member)
 
                 projects.append(
