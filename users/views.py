@@ -31,6 +31,12 @@ class UserListView(AsyncAPIView):
     )
     async def get(self, request, format=None):
         """List all active users"""
+        if getattr(request.user, "global_role", None) != UserRole.SUPER_ADMIN:
+            return Response(
+                {"detail": "You do not have permission to perform this action."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         users_queryset = await UserRepository.get_all_active()
         users = [user async for user in users_queryset]
         serializer = UserListSerializer(users, many=True)

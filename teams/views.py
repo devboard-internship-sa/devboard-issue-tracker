@@ -201,7 +201,7 @@ class MembersView(AsyncAPIView):
         await TeamService.add_member_to_team(
             inviter=request.user,
             team_id=team_id,
-            user_id=serializer.validated_data["user_id"],
+            email=serializer.validated_data["email"],
             role=serializer.validated_data["role"],
         )
 

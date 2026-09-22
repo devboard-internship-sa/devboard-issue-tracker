@@ -250,7 +250,7 @@ class MembersView(AsyncAPIView):
         await ProjectService.add_member_to_project(
             inviter=request.user,
             project_id=project_id,
-            user_id=serializer.validated_data["user_id"],
+            email=serializer.validated_data["email"],
             role=serializer.validated_data["role"],
         )
 

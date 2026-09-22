@@ -20,10 +20,10 @@ class TeamService:
 
     @staticmethod
     async def add_member_to_team(
-        inviter: User, team_id: str, user_id: str, role: str = TeamRole.MEMBER
+        inviter: User, team_id: str, email: str, role: str = TeamRole.MEMBER
     ):
         """Validates user existence & membership rules before adding them to a team."""
-        user = await UserRepository.get_by_id(user_id)
+        user = await UserRepository.get_by_email(email)
         if not user:
             raise NotFound("User does not exist or is inactive.")
 
@@ -32,7 +32,7 @@ class TeamService:
             raise NotFound("Team does not exist.")
 
         existing_membership = await TeamRepository.get_team_membership(
-            team_id=team_id, user_id=user_id
+            team_id=team_id, user_id=str(user.id)
         )
         if existing_membership:
             raise ValidationError({"user_id": "User is already a member of this team."})

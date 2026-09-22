@@ -82,7 +82,7 @@ class ProjectWithMembersSerializer(serializers.ModelSerializer):
 
 
 class ProjectMemberAddSerializer(serializers.Serializer):
-    user_id = serializers.UUIDField()
+    email = serializers.EmailField()
     role = serializers.ChoiceField(
         choices=[
             ProjectRole.VIEWER,
