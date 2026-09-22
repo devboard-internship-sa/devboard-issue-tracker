@@ -17,13 +17,15 @@ from shared.permissions.team_permissions import (
 )
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
+from shared.schemas.pagination import PaginatedResult
+from shared.serializers.pagination import PaginationQuerySerializer
 from shared.services.logging import logger
 from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_retry import call_service_with_retry
 from teams.serializers import (
+    PaginatedTeamListSerializer,
     TeamCreateSerializer,
     TeamDetailSerializer,
-    TeamListSerializer,
     TeamMemberAddSerializer,
     TeamMemberUpdateRoleSerializer,
     TeamShortInfoSerializer,
@@ -59,12 +61,27 @@ class TeamsView(AsyncAPIView):
 
     @extend_schema(
         operation_id="teams_list",
-        responses={200: TeamListSerializer},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedTeamListSerializer},
     )
     async def get(self, request, format=None):
         """List teams the current user belongs to."""
-        teams = await TeamRepository.get_teams_by_user_id(user_id=str(request.user.id))
-        serializer = TeamListSerializer(teams, many=True)
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        teams, total = await TeamRepository.get_teams_by_user_id(
+            user_id=str(request.user.id),
+            limit=limit,
+            offset=offset,
+        )
+
+        serializer = PaginatedTeamListSerializer(
+            PaginatedResult(items=teams, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data)
 
 

@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from shared.serializers.pagination import PaginatedSerializer
 from teams.models import Team, TeamMembership, TeamRole
 from users.serializers import UserMinimalSerializer
 
@@ -103,3 +104,7 @@ class TransferTeamOwnershipSerializer(serializers.Serializer):
 class TeamShortInfoSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     name = serializers.CharField(read_only=True)
+
+
+class PaginatedTeamListSerializer(PaginatedSerializer):
+    items = TeamListSerializer(many=True)

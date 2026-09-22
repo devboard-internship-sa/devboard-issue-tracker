@@ -21,9 +21,12 @@ from users.models import User
 @register_repository(EntityType.TEAM)
 class TeamRepository:
     @staticmethod
-    async def get_teams_by_user_id(user_id: str) -> List[Team]:
-        """Retrieves all active teams that a user belongs to."""
-        teams = []
+    async def get_teams_by_user_id(
+        user_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Team], int]:
+        """Retrieves paginated active teams that a user belongs to."""
         queryset = (
             Team.objects.filter(
                 memberships__user_id=user_id,
@@ -34,11 +37,9 @@ class TeamRepository:
             .select_related("created_by")
             .distinct()
         )
-
-        async for team in queryset:
-            teams.append(team)
-
-        return teams
+        total = await queryset.acount()
+        teams = [team async for team in queryset[offset : offset + limit]]
+        return teams, total
 
     @staticmethod
     async def get_by_id(team_id: str, with_attachments: bool = False) -> Optional[Team]:
@@ -120,7 +121,7 @@ class TeamRepository:
     @staticmethod
     async def soft_delete_team(team_id: str) -> Tuple[bool, List[str]]:
         """Atomically soft-deletes a team and cascades to all its active
-        projects, sprints, tickets and comments. """
+        projects, sprints, tickets and comments."""
 
         now = timezone.now()
 
