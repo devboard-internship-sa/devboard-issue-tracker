@@ -112,9 +112,7 @@ class ServiceClient:
                 response = await client.patch(
                     url, json=data, params=params, headers=headers
                 )
-                return (
-                    response.json() if response.content else {}
-                ), response.status_code
+                return ServiceClient._parse_response(response), response.status_code
             except httpx.RequestError as exc:
                 raise ServiceUnavailable(
                     detail=f"Failed to reach upstream service: {str(exc)}"
