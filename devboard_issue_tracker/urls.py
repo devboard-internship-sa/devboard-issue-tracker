@@ -37,4 +37,5 @@ urlpatterns = [
     path("api/comments/", include("comments.urls")),
     path("api/attachments/", include("attachments.urls")),
     path("api/", include("integrations.urls")),
+    path("api/", include("analytics.urls")),
 ]
