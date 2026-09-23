@@ -9,14 +9,14 @@ from attachments.services import EntityAttachmentService
 from authentication.serializers import SimpleMessageResponseSerializer
 from devboard_issue_tracker.config import settings
 from projects.serializers import (
+    PaginatedProjectListSerializer,
+    PaginatedProjectMembersSerializer,
     ProjectCreateSerializer,
     ProjectDetailSerializer,
-    ProjectListSerializer,
     ProjectMemberAddSerializer,
     ProjectMemberUpdateRoleSerializer,
     ProjectShortInfoSerializer,
     ProjectUpdateSerializer,
-    ProjectWithMembersSerializer,
     TransferProjectOwnershipSerializer,
 )
 from projects.services import ProjectService
@@ -31,6 +31,8 @@ from shared.permissions.project_permissions import (
 from shared.permissions.team_permissions import CanCreateProject, CanViewTeam
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
+from shared.schemas.pagination import PaginatedResult
+from shared.serializers.pagination import PaginationQuerySerializer
 from shared.services.logging import logger
 from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_retry import call_service_with_retry
@@ -41,14 +43,25 @@ class ProjectsView(AsyncAPIView):
 
     @extend_schema(
         operation_id="projects_list",
-        responses={200: ProjectListSerializer},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedProjectListSerializer},
     )
     async def get(self, request, format=None):
         """List all projects accessible by current user."""
-        projects = await ProjectRepository.get_projects_by_user_id(
-            user_id=str(request.user.id)
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        projects, total = await ProjectRepository.get_projects_by_user_id(
+            user_id=str(request.user.id), limit=limit, offset=offset
         )
-        serializer = ProjectListSerializer(projects, many=True)
+
+        serializer = PaginatedProjectListSerializer(
+            PaginatedResult(items=projects, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data)
 
 
@@ -97,7 +110,8 @@ class SingleProjectInTeamView(AsyncAPIView):
         )
 
     @extend_schema(
-        responses={200: ProjectListSerializer},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedProjectListSerializer},
     )
     async def get(self, request, team_id, format=None):
         """List projects belonging to a specific team."""
@@ -107,10 +121,20 @@ class SingleProjectInTeamView(AsyncAPIView):
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        projects = await ProjectRepository.get_projects_by_team_id(
-            team_id=team_id, simple=False
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        projects, total = await ProjectRepository.get_projects_by_team_id_paginated(
+            team_id=team_id, limit=limit, offset=offset
         )
-        serializer = ProjectListSerializer(projects, many=True)
+
+        serializer = PaginatedProjectListSerializer(
+            PaginatedResult(items=projects, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data)
 
 
@@ -224,18 +248,35 @@ class MembersView(AsyncAPIView):
         return [permission() for permission in permission_classes]
 
     @extend_schema(
-        responses={200: ProjectWithMembersSerializer},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedProjectMembersSerializer},
     )
     async def get(self, request, project_id, format=None):
-        """List project members and roles"""
-        project = await ProjectRepository.get_project_and_project_members(project_id)
+        """List project members and roles with pagination"""
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        (
+            project,
+            memberships,
+            total,
+        ) = await ProjectRepository.get_project_members_paginated(
+            project_id, limit=limit, offset=offset
+        )
+
         if not project:
             return Response(
                 {"message": "Project not found"}, status=status.HTTP_404_NOT_FOUND
             )
 
-        serializer = ProjectWithMembersSerializer(project)
-        return Response(serializer.data)
+        serializer = PaginatedProjectMembersSerializer(
+            PaginatedResult(items=memberships, total=total, limit=limit, offset=offset)
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
         request=ProjectMemberAddSerializer,

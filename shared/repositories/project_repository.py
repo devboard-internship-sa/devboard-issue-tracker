@@ -23,9 +23,12 @@ from users.models import User
 @register_repository(EntityType.PROJECT)
 class ProjectRepository:
     @staticmethod
-    async def get_projects_by_user_id(user_id: str) -> List[Project]:
-        """Retrieves all active projects that a user belongs to."""
-        projects = []
+    async def get_projects_by_user_id(
+        user_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Project], int]:
+        """Retrieves paginated active projects that a user belongs to."""
         queryset = (
             Project.objects.filter(
                 memberships__user_id=user_id,
@@ -37,11 +40,9 @@ class ProjectRepository:
             .select_related("created_by", "team")
             .distinct()
         )
-
-        async for project in queryset:
-            projects.append(project)
-
-        return projects
+        total = await queryset.acount()
+        projects = [p async for p in queryset[offset : offset + limit]]
+        return projects, total
 
     @staticmethod
     async def get_projects_by_team_id(
@@ -58,6 +59,26 @@ class ProjectRepository:
             queryset = queryset.select_related("created_by", "team")
 
         return [project async for project in queryset]
+
+    @staticmethod
+    async def get_projects_by_team_id_paginated(
+        team_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Project], int]:
+        """Retrieves paginated active projects in a specific team."""
+        queryset = (
+            Project.objects.filter(
+                team_id=team_id,
+                deleted_at__isnull=True,
+                team__deleted_at__isnull=True,
+            )
+            .select_related("created_by", "team")
+            .order_by("created_at")
+        )
+        total = await queryset.acount()
+        projects = [p async for p in queryset[offset : offset + limit]]
+        return projects, total
 
     @staticmethod
     async def get_by_id(
@@ -99,6 +120,42 @@ class ProjectRepository:
             .prefetch_related(memberships_prefetch)
             .afirst()
         )
+
+    @staticmethod
+    async def get_project_members_paginated(
+        project_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[Optional[Project], List[ProjectMembership], int]:
+        """
+        Returns (project, paginated memberships, total).
+        """
+        project = await (
+            Project.objects.filter(
+                id=project_id,
+                deleted_at__isnull=True,
+                team__deleted_at__isnull=True,
+            )
+            .select_related("created_by", "team")
+            .afirst()
+        )
+
+        if not project:
+            return None, [], 0
+
+        memberships_qs = (
+            ProjectMembership.objects.filter(
+                project_id=project_id,
+                user__deleted_at__isnull=True,
+                user__is_validated=True,
+            )
+            .prefetch_related(get_user_with_avatar_prefetch("user"))
+            .order_by("assigned_at")
+        )
+
+        total = await memberships_qs.acount()
+        memberships = [m async for m in memberships_qs[offset : offset + limit]]
+        return project, memberships, total
 
     @staticmethod
     async def get_project_membership(
@@ -207,7 +264,7 @@ class ProjectRepository:
     ) -> Tuple[bool, List[str]]:
         """
         Atomically soft-deletes a project and cascades to all its active tickets,
-        comments and sprints. 
+        comments and sprints.
         """
         now = timezone.now()
 

@@ -67,27 +67,35 @@ class TeamRepository:
         return await queryset.afirst()
 
     @staticmethod
-    async def get_team_and_team_members(team_id: str) -> Optional[Team]:
+    async def get_team_and_team_members(
+        team_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[Optional[Team], List[TeamMembership], int]:
         """
-        Retrieves a team along with all active memberships + nested user objects
+        Paginated team members via two separate queries (avoids sliced-Prefetch error).
+        Returns (team, memberships, total).
         """
-        # Prefetch memberships and join their related user objects
-        memberships_prefetch = Prefetch(
-            "memberships",
-            queryset=TeamMembership.objects.filter(
+        team = await (
+            Team.objects.filter(id=team_id, deleted_at__isnull=True)
+            .select_related("created_by")
+            .afirst()
+        )
+        if not team:
+            return None, [], 0
+
+        memberships_qs = (
+            TeamMembership.objects.filter(
+                team_id=team_id,
                 user__deleted_at__isnull=True,
                 user__is_validated=True,
             )
             .prefetch_related(get_user_with_avatar_prefetch("user"))
-            .order_by("joined_at"),
+            .order_by("joined_at")
         )
-
-        return await (
-            Team.objects.filter(id=team_id, deleted_at__isnull=True)
-            .select_related("created_by")
-            .prefetch_related(memberships_prefetch)
-            .afirst()
-        )
+        total = await memberships_qs.acount()
+        memberships = [m async for m in memberships_qs[offset : offset + limit]]
+        return team, memberships, total
 
     @staticmethod
     async def get_team_role(team_id: str, user_id: str) -> str | None:

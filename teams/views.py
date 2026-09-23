@@ -24,13 +24,13 @@ from shared.services.reconciliation import execute_soft_delete_with_retry
 from shared.services.service_retry import call_service_with_retry
 from teams.serializers import (
     PaginatedTeamListSerializer,
+    PaginatedTeamMembersSerializer,
     TeamCreateSerializer,
     TeamDetailSerializer,
     TeamMemberAddSerializer,
     TeamMemberUpdateRoleSerializer,
     TeamShortInfoSerializer,
     TeamUpdateSerializer,
-    TeamWithMembersSerializer,
     TransferTeamOwnershipSerializer,
 )
 from teams.services import TeamService
@@ -69,7 +69,7 @@ class TeamsView(AsyncAPIView):
         query_serializer = PaginationQuerySerializer(data=request.query_params)
         if not await sync_to_async(query_serializer.is_valid)():
             return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        
+
         limit = query_serializer.validated_data["limit"]
         offset = query_serializer.validated_data["offset"]
 
@@ -228,16 +228,29 @@ class MembersView(AsyncAPIView):
         )
 
     @extend_schema(
-        responses={200: TeamWithMembersSerializer},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedTeamMembersSerializer},
     )
     async def get(self, request, team_id, format=None):
-        """List all team members and their team roles"""
-        team = await TeamRepository.get_team_and_team_members(team_id)
+        """List team members with pagination."""
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        team, memberships, total = await TeamRepository.get_team_and_team_members(
+            team_id, limit=limit, offset=offset
+        )
         if not team:
             return Response(
                 {"message": "Team not found"}, status=status.HTTP_404_NOT_FOUND
             )
-        serializer = TeamWithMembersSerializer(team)
+
+        serializer = PaginatedTeamMembersSerializer(
+            PaginatedResult(items=memberships, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 

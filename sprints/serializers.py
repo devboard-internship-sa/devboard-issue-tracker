@@ -1,7 +1,8 @@
 from rest_framework import serializers
 
 from projects.serializers import ProjectShortInfoSerializer
-from sprints.models import Sprint
+from shared.serializers.pagination import PaginatedSerializer, PaginationQuerySerializer
+from sprints.models import Sprint, SprintStatus
 from users.serializers import UserMinimalSerializer
 
 
@@ -45,3 +46,15 @@ class SprintMinimalSerializer(serializers.ModelSerializer):
         model = Sprint
         fields = ["id", "name", "goal", "start_date", "end_date", "status"]
         read_only_fields = fields
+
+
+class SprintQuerySerializer(PaginationQuerySerializer):
+    status = serializers.ChoiceField(
+        choices=SprintStatus.choices,
+        required=False,
+        default=None,
+    )
+
+
+class PaginatedSprintListSerializer(PaginatedSerializer):
+    items = SprintResponseSerializer(many=True)

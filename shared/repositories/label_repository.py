@@ -1,5 +1,5 @@
 import uuid
-from typing import List
+from typing import List, Tuple
 
 from labels.models import Label
 from tickets.models import Ticket
@@ -38,15 +38,19 @@ class LabelRepository:
     @staticmethod
     async def get_labels_by_project_id(
         project_id: str | uuid.UUID,
-    ) -> List[Label]:
-        """Retrieves all labels in a project."""
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Label], int]:
+        """Retrieves paginated labels in a project."""
         queryset = Label.objects.filter(
             project_id=project_id,
             project__deleted_at__isnull=True,
             project__team__deleted_at__isnull=True,
         ).select_related("project")
 
-        return [label async for label in queryset]
+        total = await queryset.acount()
+        labels = [label async for label in queryset[offset : offset + limit]]
+        return labels, total
 
     @staticmethod
     async def validate_labels_exist(

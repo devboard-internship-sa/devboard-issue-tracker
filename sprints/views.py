@@ -1,7 +1,6 @@
 from asgiref.sync import sync_to_async
 from django.db import IntegrityError
-from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -12,8 +11,14 @@ from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import CanManageSprint, CanViewProject
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.sprint_repository import SprintRepository
+from shared.schemas.pagination import PaginatedResult
 from sprints.models import SprintStatus
-from sprints.serializers import SprintCreateUpdateSerializer, SprintResponseSerializer
+from sprints.serializers import (
+    PaginatedSprintListSerializer,
+    SprintCreateUpdateSerializer,
+    SprintQuerySerializer,
+    SprintResponseSerializer,
+)
 
 
 class ProjectsSprintsView(AsyncAPIView):
@@ -62,34 +67,26 @@ class ProjectsSprintsView(AsyncAPIView):
         )
 
     @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                name="status",
-                type=OpenApiTypes.STR,
-                location=OpenApiParameter.QUERY,
-                required=False,
-                enum=[s.value for s in SprintStatus],
-            ),
-        ],
-        responses={200: SprintResponseSerializer(many=True)},
+        parameters=[SprintQuerySerializer],
+        responses={200: PaginatedSprintListSerializer},
     )
     async def get(self, request, project_id, format=None):
-        """List all sprints in a project, optionally filtered by status."""
-        status_filter = request.query_params.get("status")
+        """List sprints in a project, optionally filtered by status."""
+        query_serializer = SprintQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        if status_filter and status_filter not in SprintStatus.values:
-            return Response(
-                {
-                    "status": f"Invalid status '{status_filter}'. Allowed choices: {SprintStatus.values}"
-                },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+        status_filter = query_serializer.validated_data.get("status")
 
-        sprints = await SprintRepository.get_sprints_by_project_id(
-            project_id=project_id, status=status_filter
+        sprints, total = await SprintRepository.get_sprints_by_project_id(
+            project_id=project_id, status=status_filter, limit=limit, offset=offset
         )
 
-        serializer = SprintResponseSerializer(sprints, many=True)
+        serializer = PaginatedSprintListSerializer(
+            PaginatedResult(items=sprints, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 

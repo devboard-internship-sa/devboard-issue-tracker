@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from projects.models import Project, ProjectMembership, ProjectRole
+from shared.serializers.pagination import PaginatedSerializer
 from teams.serializers import TeamShortInfoSerializer
 from users.serializers import UserMinimalSerializer
 
@@ -65,22 +66,6 @@ class ProjectMemberReadSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class ProjectWithMembersSerializer(serializers.ModelSerializer):
-    members = ProjectMemberReadSerializer(
-        source="memberships", many=True, read_only=True
-    )
-
-    class Meta:
-        model = Project
-        fields = [
-            "id",
-            "name",
-            "key",
-            "members",
-        ]
-        read_only_fields = fields
-
-
 class ProjectMemberAddSerializer(serializers.Serializer):
     email = serializers.EmailField()
     role = serializers.ChoiceField(
@@ -116,3 +101,11 @@ class TransferProjectOwnershipSerializer(serializers.Serializer):
         ],
         default=ProjectRole.PROJECT_ADMIN,
     )
+
+
+class PaginatedProjectListSerializer(PaginatedSerializer):
+    items = ProjectListSerializer(many=True)
+
+
+class PaginatedProjectMembersSerializer(PaginatedSerializer):
+    items = ProjectMemberReadSerializer(many=True)

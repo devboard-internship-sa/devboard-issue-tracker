@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from labels.models import Label, hex_color_validator
 from projects.serializers import ProjectShortInfoSerializer
+from shared.serializers.pagination import PaginatedSerializer
 
 
 class LabelCreateUpdateSerializer(serializers.ModelSerializer):
@@ -25,11 +26,17 @@ class LabelResponseSerializer(serializers.ModelSerializer):
         fields = ["id", "project", "name", "color"]
         read_only_fields = fields
 
+
 class LabelMinimalSerializer(serializers.ModelSerializer):
     class Meta:
         model = Label
         fields = ["id", "name", "color"]
         read_only_fields = fields
 
+
 class AttachLabelToTicket(serializers.Serializer):
-        label_id = serializers.UUIDField()
+    label_id = serializers.UUIDField()
+
+
+class PaginatedLabelListSerializer(PaginatedSerializer):
+    items = LabelResponseSerializer(many=True)
