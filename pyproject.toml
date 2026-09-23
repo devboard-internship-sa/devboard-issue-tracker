@@ -3,3 +3,9 @@ line-length = 88
 
 [tool.ruff.lint]
 select = ["E", "F", "E501"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "devboard_issue_tracker.settings"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+python_files = ["tests.py", "test_*.py"]
