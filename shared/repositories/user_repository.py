@@ -1,7 +1,7 @@
 import uuid
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from django.db.models import OuterRef, Prefetch, QuerySet, Subquery
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.db.models.functions import Lower
 from django.utils import timezone
 
@@ -29,10 +29,18 @@ def get_user_with_avatar_prefetch(relation_name: str) -> Prefetch:
 @register_repository(EntityType.USER)
 class UserRepository:
     @staticmethod
-    async def get_all_active() -> QuerySet[User]:
-        """Fetch all verified, non-soft-deleted users annotated with their profile picture."""
-        qs = User.objects.filter(is_validated=True, deleted_at__isnull=True)
-        return with_profile_picture(qs)
+    async def get_all_active(
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[User], int]:
+        """Fetch paginated verified, non-soft-deleted users annotated with their
+        profile picture."""
+        qs = with_profile_picture(
+            User.objects.filter(is_validated=True, deleted_at__isnull=True)
+        )
+        total = await qs.acount()
+        users = [user async for user in qs[offset : offset + limit]]
+        return users, total
 
     @staticmethod
     async def get_by_id(user_id: uuid.UUID | str) -> Optional[User]:
@@ -127,7 +135,8 @@ class UserRepository:
         phone_number: str,
         exclude_user_id: Optional[str | uuid.UUID] = None,
     ) -> bool:
-        """Check if an active user already exists with this phone number, excluding an optional user ID."""
+        """Check if an active user already exists with this phone number, excluding
+        an optional user ID."""
         if not phone_number:
             return False
 

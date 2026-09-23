@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from comments.models import Comment
+from shared.serializers.pagination import PaginatedSerializer
 from users.serializers import UserMinimalSerializer
 
 
@@ -36,3 +37,7 @@ class CommentListSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = fields
+
+
+class PaginatedCommentListSerializer(PaginatedSerializer):
+    items = CommentListSerializer(many=True)

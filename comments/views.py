@@ -1,3 +1,4 @@
+from asgiref.sync import sync_to_async
 from django.core.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -5,7 +6,11 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from comments.serializers import CommentCreateUpdateSerializer, CommentListSerializer
+from comments.serializers import (
+    CommentCreateUpdateSerializer,
+    CommentListSerializer,
+    PaginatedCommentListSerializer,
+)
 from comments.services import CommentService
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
@@ -13,6 +18,8 @@ from shared.permissions.project_permissions import (
     CanViewProject,
 )
 from shared.repositories.comment_repository import CommentRepository
+from shared.schemas.pagination import PaginatedResult
+from shared.serializers.pagination import PaginationQuerySerializer
 
 
 class TicketCommentsView(AsyncAPIView):
@@ -49,17 +56,29 @@ class TicketCommentsView(AsyncAPIView):
             CommentListSerializer(comment).data, status=status.HTTP_201_CREATED
         )
 
-    @extend_schema(responses={200: CommentListSerializer(many=True)})
+    @extend_schema(
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedCommentListSerializer},
+    )
     async def get(self, request, ticket_id, format=None):
-        """List discussion comments on a ticket"""
+        """List discussion comments on a ticket."""
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
         try:
-            comments = await CommentRepository.list_comments_by_ticket(
-                ticket_id=ticket_id
+            comments, total = await CommentRepository.list_comments_by_ticket(
+                ticket_id=ticket_id, limit=limit, offset=offset
             )
         except ValidationError as e:
             return Response(e.message, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer = CommentListSerializer(comments, many=True)
+        serializer = PaginatedCommentListSerializer(
+            PaginatedResult(items=comments, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
