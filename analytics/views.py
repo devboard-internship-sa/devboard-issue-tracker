@@ -13,7 +13,7 @@ from analytics.serializers import (
     DailyProjectSummaryItemSerializer,
     PaginatedActivityFeedResponseSerializer,
     PaginatedTicketActivityResponseSerializer,
-    SprintVelocityItemSerializer,
+    PaginatedVelocityReportSerializer,
     SprintVelocityRequestSerializer,
     UserActivityQuerySerializer,
     UserActivityReportResponseSerializer,
@@ -28,7 +28,7 @@ class SprintVelocityReportProxyView(AsyncAPIView):
 
     @extend_schema(
         parameters=[SprintVelocityRequestSerializer],
-        responses={200: SprintVelocityItemSerializer(many=True)},
+        responses={200: PaginatedVelocityReportSerializer},
     )
     async def get(self, request, project_id: uuid.UUID):
         """

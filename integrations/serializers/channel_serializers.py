@@ -2,6 +2,8 @@ import enum
 
 from rest_framework import serializers
 
+from shared.serializers.pagination import PaginatedSerializer, PaginationQuerySerializer
+
 
 class ChannelEventType(str, enum.Enum):
     SPRINT_STARTED = "sprint.started"
@@ -54,3 +56,11 @@ class ChannelConfigResponseSerializer(serializers.Serializer):
     is_active = serializers.BooleanField()
     created_at = serializers.DateTimeField()
     updated_at = serializers.DateTimeField()
+
+
+class PaginatedChannelConfigSerializer(PaginatedSerializer):
+    items = ChannelConfigResponseSerializer(many=True)
+
+
+class ChannelQuerySerializer(PaginationQuerySerializer):
+    is_active = serializers.BooleanField(required=False, allow_null=True)

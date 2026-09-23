@@ -34,9 +34,12 @@ class SprintRepository:
 
     @staticmethod
     async def get_sprints_by_project_id(
-        project_id: str | uuid.UUID, status: SprintStatus | None = None
-    ) -> List[Sprint]:
-        """Retrieves all sprints in a project."""
+        project_id: str | uuid.UUID,
+        status: SprintStatus | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Sprint], int]:
+        """Retrieves paginated sprints in a project, optionally filtered by status."""
         queryset = (
             Sprint.objects.filter(project_id=project_id, deleted_at__isnull=True)
             .select_related("project")
@@ -46,7 +49,9 @@ class SprintRepository:
         if status is not None:
             queryset = queryset.filter(status=status)
 
-        return [sprint async for sprint in queryset]
+        total = await queryset.acount()
+        sprints = [sprint async for sprint in queryset[offset : offset + limit]]
+        return sprints, total
 
     @staticmethod
     async def update_sprint_status(

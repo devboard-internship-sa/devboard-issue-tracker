@@ -2,6 +2,7 @@ from asgiref.sync import async_to_sync
 from rest_framework import serializers
 
 from shared.repositories.user_repository import UserRepository
+from shared.serializers.pagination import PaginatedSerializer
 
 from .models import User, UserRole
 
@@ -151,3 +152,7 @@ class UserMinimalSerializer(serializers.ModelSerializer):
             "deleted_at",
         ]
         read_only_fields = fields
+
+
+class PaginatedUserListSerializer(PaginatedSerializer):
+    items = UserListSerializer(many=True)

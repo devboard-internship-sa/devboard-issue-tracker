@@ -10,12 +10,15 @@ from shared.async_views import AsyncAPIView
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.team_repository import TeamRepository
 from shared.repositories.user_repository import UserRepository
+from shared.schemas.pagination import PaginatedResult
+from shared.serializers.pagination import PaginationQuerySerializer
 from shared.services.logging import logger
 from shared.services.service_client import ServiceClient
 from shared.services.user_sync import create_local_user_with_rollback
 from users.models import UserRole
 from users.serializers import (
     AdminCreateUserSerializer,
+    PaginatedUserListSerializer,
     UserCreateSerializer,
     UserDetailSerializer,
     UserListSerializer,
@@ -27,19 +30,29 @@ class UserListView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        responses={200: UserListSerializer(many=True)},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedUserListSerializer},
     )
     async def get(self, request, format=None):
-        """List all active users"""
+        """List all active users. Super admin only."""
         if getattr(request.user, "global_role", None) != UserRole.SUPER_ADMIN:
             return Response(
                 {"detail": "You do not have permission to perform this action."},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        users_queryset = await UserRepository.get_all_active()
-        users = [user async for user in users_queryset]
-        serializer = UserListSerializer(users, many=True)
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        users, total = await UserRepository.get_all_active(limit=limit, offset=offset)
+
+        serializer = PaginatedUserListSerializer(
+            PaginatedResult(items=users, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data)
 
     @extend_schema(

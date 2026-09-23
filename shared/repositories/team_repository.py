@@ -21,9 +21,12 @@ from users.models import User
 @register_repository(EntityType.TEAM)
 class TeamRepository:
     @staticmethod
-    async def get_teams_by_user_id(user_id: str) -> List[Team]:
-        """Retrieves all active teams that a user belongs to."""
-        teams = []
+    async def get_teams_by_user_id(
+        user_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Team], int]:
+        """Retrieves paginated active teams that a user belongs to."""
         queryset = (
             Team.objects.filter(
                 memberships__user_id=user_id,
@@ -34,11 +37,9 @@ class TeamRepository:
             .select_related("created_by")
             .distinct()
         )
-
-        async for team in queryset:
-            teams.append(team)
-
-        return teams
+        total = await queryset.acount()
+        teams = [team async for team in queryset[offset : offset + limit]]
+        return teams, total
 
     @staticmethod
     async def get_by_id(team_id: str, with_attachments: bool = False) -> Optional[Team]:
@@ -66,27 +67,35 @@ class TeamRepository:
         return await queryset.afirst()
 
     @staticmethod
-    async def get_team_and_team_members(team_id: str) -> Optional[Team]:
+    async def get_team_and_team_members(
+        team_id: str,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[Optional[Team], List[TeamMembership], int]:
         """
-        Retrieves a team along with all active memberships + nested user objects
+        Paginated team members via two separate queries (avoids sliced-Prefetch error).
+        Returns (team, memberships, total).
         """
-        # Prefetch memberships and join their related user objects
-        memberships_prefetch = Prefetch(
-            "memberships",
-            queryset=TeamMembership.objects.filter(
+        team = await (
+            Team.objects.filter(id=team_id, deleted_at__isnull=True)
+            .select_related("created_by")
+            .afirst()
+        )
+        if not team:
+            return None, [], 0
+
+        memberships_qs = (
+            TeamMembership.objects.filter(
+                team_id=team_id,
                 user__deleted_at__isnull=True,
                 user__is_validated=True,
             )
             .prefetch_related(get_user_with_avatar_prefetch("user"))
-            .order_by("joined_at"),
+            .order_by("joined_at")
         )
-
-        return await (
-            Team.objects.filter(id=team_id, deleted_at__isnull=True)
-            .select_related("created_by")
-            .prefetch_related(memberships_prefetch)
-            .afirst()
-        )
+        total = await memberships_qs.acount()
+        memberships = [m async for m in memberships_qs[offset : offset + limit]]
+        return team, memberships, total
 
     @staticmethod
     async def get_team_role(team_id: str, user_id: str) -> str | None:
@@ -120,7 +129,7 @@ class TeamRepository:
     @staticmethod
     async def soft_delete_team(team_id: str) -> Tuple[bool, List[str]]:
         """Atomically soft-deletes a team and cascades to all its active
-        projects, sprints, tickets and comments. """
+        projects, sprints, tickets and comments."""
 
         now = timezone.now()
 

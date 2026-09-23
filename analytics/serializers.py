@@ -74,12 +74,20 @@ class SprintVelocityRequestSerializer(serializers.Serializer):
     limit = serializers.IntegerField(
         required=False, default=10, min_value=1, max_value=50
     )
+    offset = serializers.IntegerField(required=False, default=0, min_value=0)
 
 
 class SprintVelocityItemSerializer(serializers.Serializer):
     sprint_id = serializers.UUIDField()
     sprint_name = serializers.CharField()
     completed_points = serializers.IntegerField()
+
+
+class PaginatedVelocityReportSerializer(serializers.Serializer):
+    items = SprintVelocityItemSerializer(many=True)
+    total = serializers.IntegerField()
+    limit = serializers.IntegerField()
+    offset = serializers.IntegerField()
 
 
 # --- PROJECT SUMMARY

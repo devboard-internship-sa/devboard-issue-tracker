@@ -37,14 +37,24 @@ class CommentRepository:
         return await CommentRepository.get_by_id(comment.id)
 
     @staticmethod
-    async def list_comments_by_ticket(ticket_id: str | uuid.UUID) -> List[Comment]:
-        """Fetches active comments on a ticket with authors and profile pictures."""
-        queryset = with_entity_attachments(
-            Comment.objects.filter(ticket_id=ticket_id, deleted_at__isnull=True),
-            entity_type=EntityType.COMMENT,
-        ).prefetch_related(get_user_with_avatar_prefetch("author"))
+    async def list_comments_by_ticket(
+        ticket_id: str | uuid.UUID,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Comment], int]:
+        """Fetches paginated active comments on a ticket with authors and profile pictures."""
+        queryset = (
+            with_entity_attachments(
+                Comment.objects.filter(ticket_id=ticket_id, deleted_at__isnull=True),
+                entity_type=EntityType.COMMENT,
+            )
+            .prefetch_related(get_user_with_avatar_prefetch("author"))
+            .order_by("created_at")
+        )
 
-        return [comment async for comment in queryset]
+        total = await queryset.acount()
+        comments = [comment async for comment in queryset[offset : offset + limit]]
+        return comments, total
 
     @staticmethod
     async def soft_delete(comment_id: str | uuid.UUID) -> Tuple[bool, List[str]]:

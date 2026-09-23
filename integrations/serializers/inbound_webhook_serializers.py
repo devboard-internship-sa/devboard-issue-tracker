@@ -1,6 +1,8 @@
 from django.db import models
 from rest_framework import serializers
 
+from shared.serializers.pagination import PaginatedSerializer
+
 
 class WebhookProviderEnum(models.TextChoices):
     GITHUB = "github", "GitHub"
@@ -32,3 +34,7 @@ class InboundWebhookResponseSerializer(serializers.Serializer):
         allow_null=True, required=False, read_only=True
     )
     webhook_url = serializers.CharField(allow_null=True, required=False, read_only=True)
+
+
+class PaginatedInboundWebhookSerializer(PaginatedSerializer):
+    items = InboundWebhookResponseSerializer(many=True)

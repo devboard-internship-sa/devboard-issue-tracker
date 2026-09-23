@@ -1,4 +1,4 @@
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -6,7 +6,9 @@ from rest_framework.response import Response
 from devboard_issue_tracker.config import settings
 from integrations.serializers.notification_serializers import (
     MarkAllReadResponseSerializer,
+    NotificationQuerySerializer,
     NotificationResponseSerializer,
+    PaginatedNotificationSerializer,
     UnreadCountResponseSerializer,
 )
 from shared.async_views import AsyncAPIView
@@ -28,16 +30,8 @@ class UserNotificationListProxyView(AsyncAPIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                name="is_read",
-                type=bool,
-                required=False,
-                location=OpenApiParameter.QUERY,
-                description="Filter by read status",
-            ),
-        ],
-        responses={200: NotificationResponseSerializer(many=True)},
+        parameters=[NotificationQuerySerializer],
+        responses={200: PaginatedNotificationSerializer},
     )
     async def get(self, request, user_id):
         """Retrieve user notifications with optional is_read filtering."""

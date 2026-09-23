@@ -11,6 +11,7 @@ from labels.serializers import (
     AttachLabelToTicket,
     LabelCreateUpdateSerializer,
     LabelResponseSerializer,
+    PaginatedLabelListSerializer,
 )
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
@@ -21,6 +22,8 @@ from shared.permissions.project_permissions import (
 from shared.repositories.label_repository import LabelRepository
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
+from shared.schemas.pagination import PaginatedResult
+from shared.serializers.pagination import PaginationQuerySerializer
 
 
 class ProjectsLabelsView(AsyncAPIView):
@@ -67,12 +70,25 @@ class ProjectsLabelsView(AsyncAPIView):
         )
 
     @extend_schema(
-        responses={200: LabelResponseSerializer(many=True)},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedLabelListSerializer},
     )
     async def get(self, request, project_id, format=None):
         """List all labels in a project."""
-        labels = await LabelRepository.get_labels_by_project_id(project_id=project_id)
-        serializer = LabelResponseSerializer(labels, many=True)
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
+        labels, total = await LabelRepository.get_labels_by_project_id(
+            project_id=project_id, limit=limit, offset=offset
+        )
+
+        serializer = PaginatedLabelListSerializer(
+            PaginatedResult(items=labels, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data)
 
 

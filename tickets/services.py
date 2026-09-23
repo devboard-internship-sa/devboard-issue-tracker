@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -86,8 +86,8 @@ class TicketService:
     @staticmethod
     async def list_filtered_tickets(
         project_id: str | None, filters: Dict[str, Any]
-    ) -> List[Ticket]:
-        """Retrieves tickets in a project matching any combination of filters."""
+    ) -> Tuple[List[Ticket], int]:
+        """Retrieves paginated tickets in a project matching any combination of filters."""
         return await TicketRepository.get_filtered_tickets(
             project_id=project_id,
             type=filters.get("type"),
@@ -96,6 +96,8 @@ class TicketService:
             assignee_id=filters.get("assignee_id"),
             parent_id=filters.get("parent_id"),
             sprint_id=filters.get("sprint_id"),
+            limit=filters["limit"],
+            offset=filters["offset"],
         )
 
     @staticmethod

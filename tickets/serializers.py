@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from labels.serializers import LabelMinimalSerializer
 from projects.serializers import ProjectShortInfoSerializer
+from shared.serializers.pagination import PaginatedSerializer, PaginationQuerySerializer
 from sprints.serializers import SprintMinimalSerializer
 from tickets.models import Ticket, TicketPriority, TicketStatus, TicketType
 from users.serializers import UserMinimalSerializer
@@ -127,7 +128,7 @@ class TicketBulkUpdateSerializer(serializers.Serializer):
     assignee_id = serializers.UUIDField(required=False, allow_null=True)
 
 
-class TicketListQuerySerializer(serializers.Serializer):
+class TicketListQuerySerializer(PaginationQuerySerializer):
     type = serializers.ChoiceField(
         choices=TicketType.choices,
         required=False,
@@ -146,3 +147,11 @@ class TicketListQuerySerializer(serializers.Serializer):
     assignee_id = serializers.UUIDField(required=False, allow_null=True)
     sprint_id = serializers.UUIDField(required=False, allow_null=True)
     parent_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class PaginatedTicketListSerializer(PaginatedSerializer):
+    items = TicketListSerializer(many=True)
+
+
+class PaginatedTicketMinimalSerializer(PaginatedSerializer):
+    items = TicketMinimalSerializer(many=True)

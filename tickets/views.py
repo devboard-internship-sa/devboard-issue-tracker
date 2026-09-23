@@ -13,8 +13,12 @@ from shared.permissions.project_permissions import (
 )
 from shared.repositories.project_repository import ProjectRepository
 from shared.repositories.ticket_repository import TicketRepository
+from shared.schemas.pagination import PaginatedResult
+from shared.serializers.pagination import PaginationQuerySerializer
 from tickets.models import TicketType
 from tickets.serializers import (
+    PaginatedTicketListSerializer,
+    PaginatedTicketMinimalSerializer,
     TicketBulkUpdateSerializer,
     TicketCreateUpdateSerializer,
     TicketListQuerySerializer,
@@ -63,22 +67,25 @@ class ProjectTicketsView(AsyncAPIView):
 
     @extend_schema(
         parameters=[TicketListQuerySerializer],
-        responses={200: TicketListSerializer(many=True)},
+        responses={200: PaginatedTicketListSerializer},
     )
     async def get(self, request, project_id, format=None):
-        """List all tickets in a project, optionally filtered by type,
-        status, priority, assignee, parent, or sprint."""
-
+        """List tickets in a project, optionally filtered by type, status, priority, assignee, parent, or sprint."""
         serializer = TicketListQuerySerializer(data=request.query_params)
         if not await sync_to_async(serializer.is_valid)():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        tickets = await TicketService.list_filtered_tickets(
+        tickets, total = await TicketService.list_filtered_tickets(
             project_id=project_id,
             filters=serializer.validated_data,
         )
 
-        response_serializer = TicketListSerializer(tickets, many=True)
+        limit = serializer.validated_data["limit"]
+        offset = serializer.validated_data["offset"]
+
+        response_serializer = PaginatedTicketListSerializer(
+            PaginatedResult(items=tickets, total=total, limit=limit, offset=offset)
+        )
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -95,7 +102,7 @@ class ProjectTicketsView(AsyncAPIView):
             updated_tickets = await TicketService.bulk_update_tickets(
                 project_id=project_id,
                 data=serializer.validated_data,
-                actor=request.user
+                actor=request.user,
             )
         except ValidationError as e:
             error_data = e.message_dict if hasattr(e, "message_dict") else e.messages
@@ -110,39 +117,64 @@ class ProjectTicketsView(AsyncAPIView):
 class ProjectTicketsBacklogView(AsyncAPIView):
     permission_classes = [IsAuthenticated, CanViewProject]
 
-    @extend_schema(responses={200: TicketListSerializer(many=True)})
+    @extend_schema(
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedTicketListSerializer},
+    )
     async def get(self, request, project_id, format=None):
         """List unassigned backlog tickets."""
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
         project = await ProjectRepository.get_by_id(project_id=project_id)
         if not project:
             return Response(
-                {"message": "Project not found."},
-                status=status.HTTP_404_NOT_FOUND,
+                {"message": "Project not found."}, status=status.HTTP_404_NOT_FOUND
             )
 
-        tickets = await TicketRepository.get_backlog_tickets(project_id=project_id)
-        serializer = TicketListSerializer(tickets, many=True)
+        tickets, total = await TicketRepository.get_backlog_tickets(
+            project_id=project_id, limit=limit, offset=offset
+        )
+
+        serializer = PaginatedTicketListSerializer(
+            PaginatedResult(items=tickets, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class ProjectTicketsBoardView(AsyncAPIView):
     permission_classes = [IsAuthenticated, CanViewProject]
 
-    @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
+    @extend_schema(
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedTicketMinimalSerializer},
+    )
     async def get(self, request, project_id, format=None):
         """List board view for the active sprint."""
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
         project = await ProjectRepository.get_by_id(project_id=project_id)
         if not project:
             return Response(
-                {"message": "Project not found."},
-                status=status.HTTP_404_NOT_FOUND,
+                {"message": "Project not found."}, status=status.HTTP_404_NOT_FOUND
             )
 
-        tickets = await TicketRepository.get_active_sprint_tickets(
-            project_id=project_id
+        tickets, total = await TicketRepository.get_active_sprint_tickets(
+            project_id=project_id, limit=limit, offset=offset
         )
 
-        serializer = TicketMinimalSerializer(tickets, many=True)
+        serializer = PaginatedTicketMinimalSerializer(
+            PaginatedResult(items=tickets, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
@@ -215,23 +247,39 @@ class TicketsView(AsyncAPIView):
 class TicketsChildrenView(AsyncAPIView):
     permission_classes = [IsAuthenticated, CanViewProject]
 
-    @extend_schema(responses={200: TicketMinimalSerializer(many=True)})
+    @extend_schema(
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedTicketMinimalSerializer},
+    )
     async def get(self, request, ticket_id, format=None):
         """List all subtasks or stories under this parent/epic."""
+        query_serializer = PaginationQuerySerializer(data=request.query_params)
+        if not await sync_to_async(query_serializer.is_valid)():
+            return Response(query_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        limit = query_serializer.validated_data["limit"]
+        offset = query_serializer.validated_data["offset"]
+
         parent = await TicketRepository.get_by_id(ticket_id=ticket_id, simple=True)
         if not parent:
             return Response(
-                {"message": "Parent not found."},
-                status=status.HTTP_404_NOT_FOUND,
+                {"message": "Parent not found."}, status=status.HTTP_404_NOT_FOUND
             )
 
         if parent.type == TicketType.SUBTASK:
-            return Response([], status=status.HTTP_200_OK)
+            serializer = PaginatedTicketMinimalSerializer(
+                PaginatedResult(items=[], total=0, limit=limit, offset=offset)
+            )
+            return Response(serializer.data, status=status.HTTP_200_OK)
 
-        tickets = await TicketRepository.get_filtered_tickets(
+        tickets, total = await TicketRepository.get_filtered_tickets(
             project_id=parent.project_id,
             parent_id=ticket_id,
+            limit=limit,
+            offset=offset,
         )
 
-        serializer = TicketMinimalSerializer(tickets, many=True)
+        serializer = PaginatedTicketMinimalSerializer(
+            PaginatedResult(items=tickets, total=total, limit=limit, offset=offset)
+        )
         return Response(serializer.data, status=status.HTTP_200_OK)

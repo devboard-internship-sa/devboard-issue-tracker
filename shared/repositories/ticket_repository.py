@@ -83,8 +83,10 @@ class TicketRepository:
         priority: Optional[TicketPriority] = None,
         parent_id: Optional[str | uuid.UUID] = None,
         sprint_id: Optional[str | uuid.UUID] = None,
-    ) -> List[Ticket]:
-        """Retrieves tickets in a project matching any combination of filters."""
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Ticket], int]:
+        """Retrieves paginated tickets in a project matching any combination of filters."""
         queryset = TicketRepository._base_queryset().filter(project_id=project_id)
 
         if type:
@@ -100,27 +102,40 @@ class TicketRepository:
         if sprint_id:
             queryset = queryset.filter(sprint_id=sprint_id)
 
-        return [ticket async for ticket in queryset]
+        total = await queryset.acount()
+        tickets = [ticket async for ticket in queryset[offset : offset + limit]]
+        return tickets, total
 
     @staticmethod
-    async def get_backlog_tickets(project_id: str | uuid.UUID) -> List[Ticket]:
-        """Retrieves unassigned backlog tickets."""
+    async def get_backlog_tickets(
+        project_id: str | uuid.UUID,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Ticket], int]:
+        """Retrieves paginated unassigned backlog tickets."""
         queryset = TicketRepository._base_queryset().filter(
             project_id=project_id, sprint__isnull=True
         )
 
-        return [ticket async for ticket in queryset]
+        total = await queryset.acount()
+        tickets = [ticket async for ticket in queryset[offset : offset + limit]]
+        return tickets, total
 
     @staticmethod
-    async def get_active_sprint_tickets(project_id: str | uuid.UUID) -> List[Ticket]:
-        """Retrieves tickets assigned to the project's current active sprint."""
+    async def get_active_sprint_tickets(
+        project_id: str | uuid.UUID,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Tuple[List[Ticket], int]:
+        """Retrieves paginated tickets assigned to the project's current active sprint."""
         queryset = TicketRepository._base_queryset().filter(
             project_id=project_id,
             sprint__status=SprintStatus.ACTIVE,
             sprint__deleted_at__isnull=True,
         )
-
-        return [ticket async for ticket in queryset]
+        total = await queryset.acount()
+        tickets = [ticket async for ticket in queryset[offset : offset + limit]]
+        return tickets, total
 
     @staticmethod
     async def create(

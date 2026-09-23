@@ -1,5 +1,5 @@
 from asgiref.sync import sync_to_async
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,6 +9,8 @@ from integrations.serializers.channel_serializers import (
     ChannelConfigCreateSerializer,
     ChannelConfigResponseSerializer,
     ChannelConfigUpdateSerializer,
+    ChannelQuerySerializer,
+    PaginatedChannelConfigSerializer,
 )
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import CanDeleteProject, CanEditProject
@@ -20,15 +22,8 @@ class ChannelListProxyView(AsyncAPIView):
     permission_classes = [IsAuthenticated, CanEditProject]
 
     @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                name="is_active",
-                type=bool,
-                required=False,
-                description="Filter by active status",
-            ),
-        ],
-        responses={200: ChannelConfigResponseSerializer(many=True)},
+        parameters=[ChannelQuerySerializer],
+        responses={200: PaginatedChannelConfigSerializer},
     )
     async def get(self, request, project_id):
         """Lists notification channels for a project, optionally filtered by is_active."""
