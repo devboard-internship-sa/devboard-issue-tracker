@@ -20,7 +20,8 @@ class LabelRepository:
 
     @staticmethod
     async def create(project_id: str | uuid.UUID, data: dict) -> Label:
-        return await Label.objects.acreate(project_id=project_id, **data)
+        label = await Label.objects.acreate(project_id=project_id, **data)
+        return await Label.objects.select_related("project").aget(pk=label.pk)
 
     @staticmethod
     async def delete(label_id: str | uuid.UUID) -> bool:
