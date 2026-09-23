@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from shared.serializers.pagination import PaginatedSerializer, PaginationQuerySerializer
+
 
 class NotificationResponseSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
@@ -19,3 +21,11 @@ class UnreadCountResponseSerializer(serializers.Serializer):
 
 class MarkAllReadResponseSerializer(serializers.Serializer):
     updated_count = serializers.IntegerField(read_only=True)
+
+
+class PaginatedNotificationSerializer(PaginatedSerializer):
+    items = NotificationResponseSerializer(many=True)
+
+
+class NotificationQuerySerializer(PaginationQuerySerializer):
+    is_read = serializers.BooleanField(required=False, allow_null=True)

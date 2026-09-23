@@ -9,6 +9,7 @@ from integrations.serializers.inbound_webhook_serializers import (
     InboundWebhookCreateSerializer,
     InboundWebhookResponseSerializer,
     InboundWebhookUpdateSerializer,
+    PaginatedInboundWebhookSerializer,
 )
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import (
@@ -16,6 +17,7 @@ from shared.permissions.project_permissions import (
     CanEditProject,
 )
 from shared.repositories.project_repository import ProjectRepository
+from shared.serializers.pagination import PaginationQuerySerializer
 from shared.services.service_client import ServiceClient
 
 
@@ -39,7 +41,7 @@ class InboundWebhooksListProxyView(AsyncAPIView):
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         validated_data = serializer.validated_data.copy()
-        validated_data["team_id"]=str(project.team_id)
+        validated_data["team_id"] = str(project.team_id)
         internal_headers = {
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
@@ -52,7 +54,8 @@ class InboundWebhooksListProxyView(AsyncAPIView):
         return Response(data, status=status_code)
 
     @extend_schema(
-        responses={200: InboundWebhookResponseSerializer(many=True)},
+        parameters=[PaginationQuerySerializer],
+        responses={200: PaginatedInboundWebhookSerializer},
     )
     async def get(self, request, project_id):
         """List all inbound webhook configurations for a project."""
