@@ -180,8 +180,6 @@ class SingleTeamView(AsyncAPIView):
             entity_id=team_id,
         )
 
-        deleted, file_ids = await TeamRepository.soft_delete_team(team_id=team_id)
-
         if not deleted:
             return Response(
                 {"message": "Could not delete the team."},
