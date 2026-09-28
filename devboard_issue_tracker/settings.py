@@ -29,7 +29,7 @@ SECRET_KEY = settings.SECRET_KEY_DJANGO.get_secret_value()
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = settings.DEBUG
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [h.strip() for h in settings.ALLOWED_HOSTS.split(",") if h.strip()]
 
 
 # Application definition
