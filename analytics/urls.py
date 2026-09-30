@@ -1,9 +1,11 @@
 from django.urls import path
 
 from analytics.views import (
+    ChatProxyView,
     ProjectActivityFeedProxyView,
     ProjectActivityReportProxyView,
     ProjectBurndownReportProxyView,
+    ProjectMembersInternalView,
     ProjectSummaryProxyView,
     SprintVelocityReportProxyView,
     TicketActivityFeedProxyView,
@@ -41,5 +43,17 @@ urlpatterns = [
         "tickets/<uuid:ticket_id>/analytics/",
         TicketActivityFeedProxyView.as_view(),
         name="ticket-activity-feed",
+    ),
+    # Chat
+    path(
+        "projects/<uuid:project_id>/chat/",
+        ChatProxyView.as_view(),
+        name="project-chat",
+    ),
+    # Internal
+    path(
+        "projects/<uuid:project_id>/members/internal/",
+        ProjectMembersInternalView.as_view(),
+        name="project-members-internal",
     ),
 ]

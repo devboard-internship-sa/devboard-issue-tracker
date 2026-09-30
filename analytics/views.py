@@ -10,6 +10,8 @@ from analytics.serializers import (
     ActivityPaginationQuerySerializer,
     BurndownReportQuerySerializer,
     BurndownReportResponseSerializer,
+    ChatRequestSerializer,
+    ChatResponseSerializer,
     DailyProjectSummaryItemSerializer,
     PaginatedActivityFeedResponseSerializer,
     PaginatedTicketActivityResponseSerializer,
@@ -21,6 +23,8 @@ from analytics.serializers import (
 from analytics.services import AnalyticsService
 from shared.async_views import AsyncAPIView
 from shared.permissions.project_permissions import CanViewProject
+from shared.repositories.project_repository import ProjectRepository
+from shared.services.internal_service import IsInternalService
 
 
 class SprintVelocityReportProxyView(AsyncAPIView):
@@ -160,3 +164,41 @@ class TicketActivityFeedProxyView(AsyncAPIView):
         )
 
         return Response(data=response_data, status=status_code)
+
+
+class ChatProxyView(AsyncAPIView):
+    permission_classes = [IsAuthenticated, CanViewProject]
+
+    @extend_schema(
+        request=ChatRequestSerializer,
+        responses={200: ChatResponseSerializer},
+    )
+    async def post(self, request, project_id: uuid.UUID):
+        """Send a natural language question about the project and get an AI-generated answer."""
+        serializer = ChatRequestSerializer(data=request.data)
+        if not await sync_to_async(serializer.is_valid)():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        response_data, status_code = await AnalyticsService.chat(
+            project_id=project_id,
+            message=serializer.validated_data["message"],
+        )
+        return Response(data=response_data, status=status_code)
+
+
+class ProjectMembersInternalView(AsyncAPIView):
+    permission_classes = [IsInternalService]
+
+    async def get(self, request, project_id, format=None):
+        """Returns all project members with names. For internal service calls only."""
+        _, memberships, _ = await ProjectRepository.get_project_members_paginated(
+            project_id, limit=200, offset=0
+        )
+        data = [
+            {
+                "id": str(m.user.id),
+                "name": f"{m.user.first_name} {m.user.last_name}",
+            }
+            for m in memberships
+        ]
+        return Response(data, status=200)

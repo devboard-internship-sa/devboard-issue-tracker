@@ -174,3 +174,23 @@ class AnalyticsService:
             f"/api/activity/tickets/{ticket_id}/",
             params=query_params,
         )
+
+    @classmethod
+    async def chat(
+        cls, project_id: uuid.UUID, message: str
+    ) -> Tuple[Dict[str, Any], int]:
+        """Forward a chat message to the analytics service and return the reply."""
+        await cls._verify_project(project_id)
+
+        internal_headers = {
+            "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
+        }
+
+        response_data, status_code, _ = await ServiceClient.post(
+            settings.DEVBOARD_ANALYTICS_URL,
+            f"/api/chat/projects/{project_id}",
+            data={"message": message},
+            headers=internal_headers,
+        )
+
+        return response_data, status_code
