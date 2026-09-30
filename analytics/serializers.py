@@ -169,3 +169,14 @@ class BurndownReportResponseSerializer(serializers.Serializer):
     start_date = serializers.DateField()
     end_date = serializers.DateField()
     data = BurndownPointSerializer(many=True)
+
+
+# --- CHAT ---
+
+
+class ChatRequestSerializer(serializers.Serializer):
+    message = serializers.CharField(max_length=1000)
+
+
+class ChatResponseSerializer(serializers.Serializer):
+    reply = serializers.CharField()
