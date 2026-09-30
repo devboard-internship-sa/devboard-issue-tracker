@@ -31,11 +31,12 @@ class ServiceClient:
         data: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
         headers: Optional[Dict[str, str]] = None,
+        timeout: float = 10.0,
     ) -> Tuple[Any, int]:
         """Generic async POST request helper."""
         url = f"{api_url}{endpoint}"
 
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             try:
                 response = await client.post(
                     url, json=data, params=params, headers=headers

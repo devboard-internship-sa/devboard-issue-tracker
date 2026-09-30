@@ -188,9 +188,10 @@ class AnalyticsService:
 
         response_data, status_code = await ServiceClient.post(
             settings.DEVBOARD_ANALYTICS_URL,
-            f"/api/chat/projects/{project_id}",
+            f"/api/chat/projects/{project_id}/",
             data={"message": message},
             headers=internal_headers,
+            timeout=60.0,
         )
 
         return response_data, status_code
