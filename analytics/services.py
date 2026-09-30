@@ -186,7 +186,7 @@ class AnalyticsService:
             "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value(),
         }
 
-        response_data, status_code, _ = await ServiceClient.post(
+        response_data, status_code = await ServiceClient.post(
             settings.DEVBOARD_ANALYTICS_URL,
             f"/api/chat/projects/{project_id}",
             data={"message": message},
