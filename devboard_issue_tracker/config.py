@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     DEVBOARD_EMAIL_URL: str = Field(..., min_length=1)
     DEVBOARD_INTEGRATIONS_URL: str = Field(..., min_length=1)
     DEVBOARD_ANALYTICS_URL: str = Field(..., min_length=1)
+    DEVBOARD_CHAT_URL: str = Field(..., min_length=1)
     DEVBOARD_FILES_URL: str = Field(..., min_length=1)
     MAX_FILE_SIZE_BYTES: int = 5 * 1024 * 1024
     JWT_SECRET_KEY: SecretStr = Field(..., min_length=32)

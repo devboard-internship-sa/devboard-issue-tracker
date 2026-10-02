@@ -38,4 +38,5 @@ urlpatterns = [
     path("api/attachments/", include("attachments.urls")),
     path("api/", include("integrations.urls")),
     path("api/", include("analytics.urls")),
+    path("api/", include("chat.urls")),
 ]

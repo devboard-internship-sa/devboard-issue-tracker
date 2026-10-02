@@ -175,6 +175,7 @@ class AnalyticsService:
             params=query_params,
         )
 
+<<<<<<< Updated upstream
     @classmethod
     async def chat(
         cls, project_id: uuid.UUID, message: str
@@ -194,3 +195,5 @@ class AnalyticsService:
         )
 
         return response_data, status_code
+=======
+>>>>>>> Stashed changes
