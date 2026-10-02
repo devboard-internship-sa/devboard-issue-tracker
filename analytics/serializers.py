@@ -171,12 +171,3 @@ class BurndownReportResponseSerializer(serializers.Serializer):
     data = BurndownPointSerializer(many=True)
 
 
-# --- CHAT ---
-
-
-class ChatRequestSerializer(serializers.Serializer):
-    message = serializers.CharField(max_length=1000)
-
-
-class ChatResponseSerializer(serializers.Serializer):
-    reply = serializers.CharField()

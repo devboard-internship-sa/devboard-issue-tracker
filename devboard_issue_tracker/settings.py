@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "integrations",
     "attachments",
     "analytics",
+    "chat",
     "rest_framework",
     "drf_spectacular",
 ]
